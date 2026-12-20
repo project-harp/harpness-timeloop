@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode (absorbed) at context 8704, QK^T over the cached 576-wide latent, 128 heads in P
+problem:
+  <<<: *problem_base
+  instance: {C: 576, M: 8704, P: 128}

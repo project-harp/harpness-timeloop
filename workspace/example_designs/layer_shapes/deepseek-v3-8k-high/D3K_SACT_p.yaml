@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 8k prefill (8192 tokens, not chunked), shared expert SiLU(gate) * up, element-wise
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 2048, P: 8192}

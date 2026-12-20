@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (10 Dec, make_8k_b32.py): derived from L8K_A_d.
+# Llama-3.1-8B decode at context 8704, AttnV
+problem:
+  <<<: *problem_base
+  instance: {C: 8704, M: 128, P: 4, G: 256}

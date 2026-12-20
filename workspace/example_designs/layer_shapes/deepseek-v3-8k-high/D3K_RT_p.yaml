@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 8k prefill (8192 tokens, not chunked), MoE router 7168 -> 256
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 256, P: 8192}

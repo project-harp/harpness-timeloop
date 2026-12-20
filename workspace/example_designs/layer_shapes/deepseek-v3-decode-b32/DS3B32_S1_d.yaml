@@ -1,0 +1,8 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from DS3_S1_d.
+# DeepSeek-V3 decode, shared expert gate or up projection: sees every token
+# in the step (P = batch; 1 here). Same shape as a routed expert at batch 1,
+# kept separate so the two can be placed and swept independently.
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 2048, P: 32}

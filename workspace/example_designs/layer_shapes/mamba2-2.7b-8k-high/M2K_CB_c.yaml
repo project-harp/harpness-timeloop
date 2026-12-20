@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B chunked prefill iteration (512 chunk + 1 decode token; SSD over the chunk only), SSD intra-chunk C x B^T, 2 chunks of 256 (G)
+problem:
+  <<<: *problem_base
+  instance: {C: 128, M: 256, P: 256, G: 2}

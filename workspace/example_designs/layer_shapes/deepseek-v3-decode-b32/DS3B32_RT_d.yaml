@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from DS3_RT_d.
+# DeepSeek-V3 decode, MoE router: 1 token x 7168 -> 256 expert scores.
+# Top-8 selection is not modelled.
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 256, P: 32}

@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (10 Dec, make_8k_b32.py): derived from L8K_SM_d.
+# Llama-3.1-8B decode at context 8704, softmax, element-wise (P = 32 heads)
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 8704, P: 1024}

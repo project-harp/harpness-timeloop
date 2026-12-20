@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 chunked prefill iteration (512 chunk + 1 decode token), shared expert down 2048 -> 7168
+problem:
+  <<<: *problem_base
+  instance: {C: 2048, M: 7168, P: 513}

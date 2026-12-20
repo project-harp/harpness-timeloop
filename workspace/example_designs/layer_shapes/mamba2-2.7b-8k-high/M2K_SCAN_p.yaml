@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B 8k prefill (8192 tokens, not chunked), SSD inter-chunk state carry, element-wise (incoming state included)
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 128, P: 163840}

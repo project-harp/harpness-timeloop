@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-8B chunked prefill iteration (512 chunk tokens + 1 decode token = 513), K (and V) projection 4096 -> 8 KV heads x 128
+problem:
+  <<<: *problem_base
+  instance: {C: 4096, M: 1024, P: 513}

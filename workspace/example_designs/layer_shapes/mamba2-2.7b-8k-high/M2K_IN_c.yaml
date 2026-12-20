@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B chunked prefill iteration (512 chunk + 1 decode token; SSD over the chunk only), input projection 2560 -> z, x, B, C, dt = 10576
+problem:
+  <<<: *problem_base
+  instance: {C: 2560, M: 10576, P: 513}

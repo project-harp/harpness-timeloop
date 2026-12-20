@@ -1,0 +1,823 @@
+# DeepSeek-V3, 8k chunked-prefill study (written by run_scripts/make_chunked.py;
+# do not edit by hand). Prompt 8192 tokens; in-flight decode at context 8704,
+# 500 tokens. Shapes: layer_shapes/deepseek-v3-8k-high (D3K_*_c, _cNN, _p) and
+# -8k-low (D3K_*_d); other decode ops reuse DS3_*_d. 3 dense + 58 MoE layers per
+# token, in model order. Run the wrapper with --fused. Use with designs_genai.yaml.
+# Chunked: 16 iterations, each a 512-token chunk fused with one decode token
+# (fused linear ops, experts and chunk attention on high; the decode token's
+# absorbed attention dABS..dVUP on low: attention offload), then the remaining
+# decode-only tokens on low. Homogeneous (unit_map low -> high) runs all on one
+# unit. Use as both --graph and --baseline-graph.
+
+layers:
+  dense_c01:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c01}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c01}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c01}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c01:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c01}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c01}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c01}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c02:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c01, interp: [D3K_L_c04, 0.3333]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c01, interp: [D3K_SM_c04, 0.3333]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c01, interp: [D3K_A_c04, 0.3333]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c02:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c01, interp: [D3K_L_c04, 0.3333]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c01, interp: [D3K_SM_c04, 0.3333]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c01, interp: [D3K_A_c04, 0.3333]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c03:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c01, interp: [D3K_L_c04, 0.6667]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c01, interp: [D3K_SM_c04, 0.6667]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c01, interp: [D3K_A_c04, 0.6667]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c03:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c01, interp: [D3K_L_c04, 0.6667]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c01, interp: [D3K_SM_c04, 0.6667]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c01, interp: [D3K_A_c04, 0.6667]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c04:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c04}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c04}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c04}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c04:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c04}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c04}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c04}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c05:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c04, interp: [D3K_L_c08, 0.25]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c04, interp: [D3K_SM_c08, 0.25]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c04, interp: [D3K_A_c08, 0.25]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c05:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c04, interp: [D3K_L_c08, 0.25]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c04, interp: [D3K_SM_c08, 0.25]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c04, interp: [D3K_A_c08, 0.25]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c06:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c04, interp: [D3K_L_c08, 0.5]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c04, interp: [D3K_SM_c08, 0.5]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c04, interp: [D3K_A_c08, 0.5]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c06:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c04, interp: [D3K_L_c08, 0.5]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c04, interp: [D3K_SM_c08, 0.5]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c04, interp: [D3K_A_c08, 0.5]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c07:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c04, interp: [D3K_L_c08, 0.75]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c04, interp: [D3K_SM_c08, 0.75]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c04, interp: [D3K_A_c08, 0.75]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c07:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c04, interp: [D3K_L_c08, 0.75]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c04, interp: [D3K_SM_c08, 0.75]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c04, interp: [D3K_A_c08, 0.75]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c08:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c08}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c08}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c08}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c08:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c08}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c08}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c08}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c09:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c08, interp: [D3K_L_c12, 0.25]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c08, interp: [D3K_SM_c12, 0.25]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c08, interp: [D3K_A_c12, 0.25]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c09:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c08, interp: [D3K_L_c12, 0.25]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c08, interp: [D3K_SM_c12, 0.25]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c08, interp: [D3K_A_c12, 0.25]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c10:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c08, interp: [D3K_L_c12, 0.5]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c08, interp: [D3K_SM_c12, 0.5]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c08, interp: [D3K_A_c12, 0.5]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c10:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c08, interp: [D3K_L_c12, 0.5]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c08, interp: [D3K_SM_c12, 0.5]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c08, interp: [D3K_A_c12, 0.5]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c11:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c08, interp: [D3K_L_c12, 0.75]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c08, interp: [D3K_SM_c12, 0.75]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c08, interp: [D3K_A_c12, 0.75]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c11:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c08, interp: [D3K_L_c12, 0.75]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c08, interp: [D3K_SM_c12, 0.75]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c08, interp: [D3K_A_c12, 0.75]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c12:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c12}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c12}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c12}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c12:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c12}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c12}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c12}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c13:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c12, interp: [D3K_L_c16, 0.25]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c12, interp: [D3K_SM_c16, 0.25]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c12, interp: [D3K_A_c16, 0.25]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c13:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c12, interp: [D3K_L_c16, 0.25]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c12, interp: [D3K_SM_c16, 0.25]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c12, interp: [D3K_A_c16, 0.25]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c14:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c12, interp: [D3K_L_c16, 0.5]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c12, interp: [D3K_SM_c16, 0.5]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c12, interp: [D3K_A_c16, 0.5]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c14:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c12, interp: [D3K_L_c16, 0.5]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c12, interp: [D3K_SM_c16, 0.5]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c12, interp: [D3K_A_c16, 0.5]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c15:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c12, interp: [D3K_L_c16, 0.75]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c12, interp: [D3K_SM_c16, 0.75]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c12, interp: [D3K_A_c16, 0.75]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c15:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c12, interp: [D3K_L_c16, 0.75]}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c12, interp: [D3K_SM_c16, 0.75]}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c12, interp: [D3K_A_c16, 0.75]}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_c16:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c16}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c16}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c16}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: D3K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: D3K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: D3K_F2_c}
+
+  moe_c16:
+    ops:
+      - {name: QA, deps: [], unit: high, stats: D3K_QA_c}
+      - {name: QB, deps: [QA], unit: high, stats: D3K_QB_c}
+      - {name: KVA, deps: [], unit: high, stats: D3K_KVA_c}
+      - {name: rope, deps: [QB, KVA], unit: high, stats: D3K_ROPE_c}
+      - {name: KVB, deps: [KVA], unit: high, stats: D3K_KVB_c}
+      - {name: QK, deps: [rope, KVB], unit: high, stats: D3K_L_c16}
+      - {name: smax, deps: [QK], unit: high, stats: D3K_SM_c16}
+      - {name: AttnV, deps: [smax, KVB], unit: high, stats: D3K_A_c16}
+      - {name: dABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: dQK, deps: [dABS, rope], unit: low, stats: D3K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: D3K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, KVA], unit: low, stats: D3K_A_d, onchip: [Inputs]}
+      - {name: dVUP, deps: [dAttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [AttnV, dVUP], unit: high, stats: D3K_D_c}
+      - {name: router, deps: [Zo], unit: high, stats: D3K_RT_c}
+      - {name: E1a, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: E1b, deps: [router], unit: high, stats: D3K_E1_c, count: 256}
+      - {name: eact, deps: [E1a, E1b], unit: high, stats: D3K_EACT_c, count: 256}
+      - {name: E2, deps: [eact], unit: high, stats: D3K_E2_c, count: 256}
+      - {name: S1a, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: S1b, deps: [Zo], unit: high, stats: D3K_S1_c}
+      - {name: sact, deps: [S1a, S1b], unit: high, stats: D3K_SACT_c}
+      - {name: S2, deps: [sact], unit: high, stats: D3K_S2_c}
+
+  dense_dec8k:
+    ops:
+      - {name: QA, deps: [], unit: low, stats: DS3_QA_d}
+      - {name: QB, deps: [QA], unit: low, stats: DS3_QB_d}
+      - {name: KVA, deps: [], unit: low, stats: DS3_KVA_d}
+      - {name: rope, deps: [QB, KVA], unit: low, stats: DS3_ROPE_d}
+      - {name: ABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: QK, deps: [ABS, rope], unit: low, stats: D3K_L_d}
+      - {name: smax, deps: [QK], unit: low, stats: D3K_SM_d}
+      - {name: AttnV, deps: [smax, KVA], unit: low, stats: D3K_A_d}
+      - {name: VUP, deps: [AttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [VUP], unit: low, stats: DS3_D_d}
+      - {name: FC1a, deps: [Zo], unit: low, stats: DS3_F1_d}
+      - {name: FC1b, deps: [Zo], unit: low, stats: DS3_F1_d}
+      - {name: act, deps: [FC1a, FC1b], unit: low, stats: DS3_ACT_d}
+      - {name: FC2, deps: [act], unit: low, stats: DS3_F2_d}
+
+  moe_dec8k:
+    ops:
+      - {name: QA, deps: [], unit: low, stats: DS3_QA_d}
+      - {name: QB, deps: [QA], unit: low, stats: DS3_QB_d}
+      - {name: KVA, deps: [], unit: low, stats: DS3_KVA_d}
+      - {name: rope, deps: [QB, KVA], unit: low, stats: DS3_ROPE_d}
+      - {name: ABS, deps: [QB], unit: low, stats: DS3_ABS_d}
+      - {name: QK, deps: [ABS, rope], unit: low, stats: D3K_L_d}
+      - {name: smax, deps: [QK], unit: low, stats: D3K_SM_d}
+      - {name: AttnV, deps: [smax, KVA], unit: low, stats: D3K_A_d}
+      - {name: VUP, deps: [AttnV], unit: low, stats: DS3_VUP_d}
+      - {name: Zo, deps: [VUP], unit: low, stats: DS3_D_d}
+      - {name: router, deps: [Zo], unit: low, stats: DS3_RT_d}
+      - {name: E1a, deps: [router], unit: low, stats: DS3_E1_d, count: 8}
+      - {name: E1b, deps: [router], unit: low, stats: DS3_E1_d, count: 8}
+      - {name: eact, deps: [E1a, E1b], unit: low, stats: DS3_EACT_d, count: 8}
+      - {name: E2, deps: [eact], unit: low, stats: DS3_E2_d, count: 8}
+      - {name: S1a, deps: [Zo], unit: low, stats: DS3_S1_d}
+      - {name: S1b, deps: [Zo], unit: low, stats: DS3_S1_d}
+      - {name: sact, deps: [S1a, S1b], unit: low, stats: DS3_SACT_d}
+      - {name: S2, deps: [sact], unit: low, stats: DS3_S2_d}
+
+graphs:
+  - name: serve
+    segments:
+      - {pattern: ["dense_c01*3", "moe_c01*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c02*3", "moe_c02*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c03*3", "moe_c03*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c04*3", "moe_c04*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c05*3", "moe_c05*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c06*3", "moe_c06*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c07*3", "moe_c07*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c08*3", "moe_c08*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c09*3", "moe_c09*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c10*3", "moe_c10*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c11*3", "moe_c11*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c12*3", "moe_c12*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c13*3", "moe_c13*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c14*3", "moe_c14*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c15*3", "moe_c15*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_c16*3", "moe_c16*58"], repeat: 1, tag: prefill, step: 1}
+      - {pattern: ["dense_dec8k*3", "moe_dec8k*58"], repeat: 484, tag: decode, step: 1}

@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from L8_A_d.
+# Llama-3.1-8B decode, AttnV over a 3584-token KV cache: G = 8 KV groups,
+# 4 query heads folded into P.
+problem:
+  <<<: *problem_base
+  instance: {C: 3584, M: 128, P: 4, G: 256}

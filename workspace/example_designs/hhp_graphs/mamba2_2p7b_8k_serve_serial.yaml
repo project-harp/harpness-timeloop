@@ -1,0 +1,34 @@
+# Mamba-2 2.7B, 8k chunked-prefill study (written by run_scripts/make_chunked.py;
+# do not edit by hand). Prompt 8192 tokens; in-flight decode, 500 tokens
+# (decode is context-independent, reuses MB2_*_d). Shapes:
+# layer_shapes/mamba2-2.7b-8k-high (M2K_*_c, M2K_*_p). Use with designs_genai.yaml.
+# Non-chunked, homogeneous baseline: prefill, then decode (monolithic).
+
+layers:
+  prefill8k:
+    ops:
+      - {name: IN, deps: [], unit: high, stats: M2K_IN_p}
+      - {name: CONV, deps: [IN], unit: high, stats: M2K_CONV_p}
+      - {name: CB, deps: [CONV], unit: high, stats: M2K_CB_p}
+      - {name: MASK, deps: [CB], unit: high, stats: M2K_MASK_p}
+      - {name: YD, deps: [MASK], unit: high, stats: M2K_YD_p}
+      - {name: ST, deps: [CONV], unit: high, stats: M2K_ST_p}
+      - {name: SCAN, deps: [ST], unit: high, stats: M2K_SCAN_p}
+      - {name: YO, deps: [SCAN], unit: high, stats: M2K_YO_p}
+      - {name: GATE, deps: [YD, YO], unit: high, stats: M2K_GATE_p}
+      - {name: OUT, deps: [GATE], unit: high, stats: M2K_OUT_p}
+
+  decode:
+    ops:
+      - {name: IN, deps: [], unit: low, stats: MB2_IN_d}
+      - {name: CONV, deps: [IN], unit: low, stats: MB2_CONV_d}
+      - {name: SU, deps: [CONV], unit: low, stats: MB2_SU_d}
+      - {name: SY, deps: [SU], unit: low, stats: MB2_SY_d}
+      - {name: GATE, deps: [SY], unit: low, stats: MB2_GATE_d}
+      - {name: OUT, deps: [GATE], unit: low, stats: MB2_OUT_d}
+
+graphs:
+  - name: serve
+    segments:
+      - {pattern: [prefill8k], repeat: 64, tag: prefill}
+      - {pattern: [decode], repeat: 32000, tag: decode, step: 64}

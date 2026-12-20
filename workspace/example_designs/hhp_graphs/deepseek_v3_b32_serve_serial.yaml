@@ -1,0 +1,86 @@
+# deepseek_v3 serving at batch 32 (make_batched.py, 6 Dec): 32 prefills (one per
+# arriving request) + 1000 decode steps of batch 32. Decode stats from
+# layer_shapes/deepseek-v3-decode-b32; prefill stats unchanged.
+
+layers:
+  dense_pre:
+    ops:
+      - {name: QA,    deps: [],            unit: high, stats: DS3_QA_p}
+      - {name: QB,    deps: [QA],          unit: high, stats: DS3_QB_p}
+      - {name: KVA,   deps: [],            unit: high, stats: DS3_KVA_p}
+      - {name: rope,  deps: [QB, KVA],     unit: high, stats: DS3_ROPE_p}
+      - {name: KVB,   deps: [KVA],         unit: high, stats: DS3_KVB_p}
+      - {name: QK,    deps: [rope, KVB],   unit: high, stats: DS3_L_p}
+      - {name: smax,  deps: [QK],          unit: high, stats: DS3_SM_p}
+      - {name: AttnV, deps: [smax, KVB],   unit: high, stats: DS3_A_p}
+      - {name: Zo,    deps: [AttnV],       unit: high, stats: DS3_D_p}
+      - {name: FC1a,  deps: [Zo],          unit: high, stats: DS3_F1_p}   # gate
+      - {name: FC1b,  deps: [Zo],          unit: high, stats: DS3_F1_p}   # up
+      - {name: act,   deps: [FC1a, FC1b],  unit: high, stats: DS3_ACT_p}
+      - {name: FC2,   deps: [act],         unit: high, stats: DS3_F2_p}
+
+  moe_pre:
+    ops:
+      - {name: QA,    deps: [],            unit: high, stats: DS3_QA_p}
+      - {name: QB,    deps: [QA],          unit: high, stats: DS3_QB_p}
+      - {name: KVA,   deps: [],            unit: high, stats: DS3_KVA_p}
+      - {name: rope,  deps: [QB, KVA],     unit: high, stats: DS3_ROPE_p}
+      - {name: KVB,   deps: [KVA],         unit: high, stats: DS3_KVB_p}
+      - {name: QK,    deps: [rope, KVB],   unit: high, stats: DS3_L_p}
+      - {name: smax,  deps: [QK],          unit: high, stats: DS3_SM_p}
+      - {name: AttnV, deps: [smax, KVB],   unit: high, stats: DS3_A_p}
+      - {name: Zo,    deps: [AttnV],       unit: high, stats: DS3_D_p}
+      - {name: router, deps: [Zo],         unit: high, stats: DS3_RT_p}
+      - {name: E1a,   deps: [router],      unit: high, stats: DS3_E1_p,   count: 256}
+      - {name: E1b,   deps: [router],      unit: high, stats: DS3_E1_p,   count: 256}
+      - {name: eact,  deps: [E1a, E1b],    unit: high, stats: DS3_EACT_p, count: 256}
+      - {name: E2,    deps: [eact],        unit: high, stats: DS3_E2_p,   count: 256}
+      - {name: S1a,   deps: [Zo],          unit: high, stats: DS3_S1_p}
+      - {name: S1b,   deps: [Zo],          unit: high, stats: DS3_S1_p}
+      - {name: sact,  deps: [S1a, S1b],    unit: high, stats: DS3_SACT_p}
+      - {name: S2,    deps: [sact],        unit: high, stats: DS3_S2_p}
+
+  dense_dec:
+    ops:
+      - {name: QA,    deps: [],            unit: low, stats: DS3B32_QA_d}
+      - {name: QB,    deps: [QA],          unit: low, stats: DS3B32_QB_d}
+      - {name: KVA,   deps: [],            unit: low, stats: DS3B32_KVA_d}
+      - {name: rope,  deps: [QB, KVA],     unit: low, stats: DS3B32_ROPE_d}
+      - {name: ABS,   deps: [QB],          unit: low, stats: DS3B32_ABS_d}
+      - {name: QK,    deps: [ABS, rope],   unit: low, stats: DS3B32_L_d}
+      - {name: smax,  deps: [QK],          unit: low, stats: DS3B32_SM_d}
+      - {name: AttnV, deps: [smax, KVA],   unit: low, stats: DS3B32_A_d}
+      - {name: VUP,   deps: [AttnV],       unit: low, stats: DS3B32_VUP_d}
+      - {name: Zo,    deps: [VUP],         unit: low, stats: DS3B32_D_d}
+      - {name: FC1a,  deps: [Zo],          unit: low, stats: DS3B32_F1_d}
+      - {name: FC1b,  deps: [Zo],          unit: low, stats: DS3B32_F1_d}
+      - {name: act,   deps: [FC1a, FC1b],  unit: low, stats: DS3B32_ACT_d}
+      - {name: FC2,   deps: [act],         unit: low, stats: DS3B32_F2_d}
+
+  moe_dec:
+    ops:
+      - {name: QA,    deps: [],            unit: low, stats: DS3B32_QA_d}
+      - {name: QB,    deps: [QA],          unit: low, stats: DS3B32_QB_d}
+      - {name: KVA,   deps: [],            unit: low, stats: DS3B32_KVA_d}
+      - {name: rope,  deps: [QB, KVA],     unit: low, stats: DS3B32_ROPE_d}
+      - {name: ABS,   deps: [QB],          unit: low, stats: DS3B32_ABS_d}
+      - {name: QK,    deps: [ABS, rope],   unit: low, stats: DS3B32_L_d}
+      - {name: smax,  deps: [QK],          unit: low, stats: DS3B32_SM_d}
+      - {name: AttnV, deps: [smax, KVA],   unit: low, stats: DS3B32_A_d}
+      - {name: VUP,   deps: [AttnV],       unit: low, stats: DS3B32_VUP_d}
+      - {name: Zo,    deps: [VUP],         unit: low, stats: DS3B32_D_d}
+      - {name: router, deps: [Zo],         unit: low, stats: DS3B32_RT_d}
+      - {name: E1a,   deps: [router],      unit: low, stats: DS3_E1_d,   count: 256}
+      - {name: E1b,   deps: [router],      unit: low, stats: DS3_E1_d,   count: 256}
+      - {name: eact,  deps: [E1a, E1b],    unit: low, stats: DS3_EACT_d, count: 256}
+      - {name: E2,    deps: [eact],        unit: low, stats: DS3_E2_d,   count: 256}
+      - {name: S1a,   deps: [Zo],          unit: low, stats: DS3B32_S1_d}
+      - {name: S1b,   deps: [Zo],          unit: low, stats: DS3B32_S1_d}
+      - {name: sact,  deps: [S1a, S1b],    unit: low, stats: DS3B32_SACT_d}
+      - {name: S2,    deps: [sact],        unit: low, stats: DS3B32_S2_d}
+
+graphs:
+  - name: serve
+    segments:
+      - {pattern: ["dense_pre*3", "moe_pre*58"], repeat: 32, tag: prefill}
+      - {pattern: ["dense_dec*3", "moe_dec*58"], repeat: 1000, tag: decode, step: 1}

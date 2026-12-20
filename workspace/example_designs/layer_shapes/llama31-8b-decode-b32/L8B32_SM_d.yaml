@@ -1,0 +1,9 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from L8_SM_d.
+# Llama-3.1-8B decode, softmax, element-wise as a reduction-free matrix op:
+# C = 1, M = context (3584), P = heads (32); ops = P x M.
+# Input reads are undercounted (P instead of P x M), so memory energy is a
+# lower bound. exp/divide costed as MACs.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 3584, P: 1024}

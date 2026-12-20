@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from DS3_KVA_d.
+# DeepSeek-V3 decode, KV down-projection for the new token: 7168 -> 512
+# latent + 64 RoPE key = 576 (appended to the cache)
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 576, P: 32}

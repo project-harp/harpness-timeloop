@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-8B chunked prefill, chunk 16 of 16: 512 queries over 8192 keys, AttnV
+problem:
+  <<<: *problem_base
+  instance: {C: 8192, M: 128, P: 2048, G: 8}

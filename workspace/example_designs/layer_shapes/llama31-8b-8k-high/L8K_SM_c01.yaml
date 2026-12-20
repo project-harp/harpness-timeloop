@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-8B chunked prefill, chunk 1 of 16: 512 queries over 512 keys, softmax, element-wise (M = keys, P = 32 heads x queries)
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 512, P: 16384}

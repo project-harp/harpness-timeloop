@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from MB2_IN_d.
+# Mamba-2 2.7B decode, input projection: 1 token x 2560 -> 10576
+problem:
+  <<<: *problem_base
+  instance: {C: 2560, M: 10576, P: 32}

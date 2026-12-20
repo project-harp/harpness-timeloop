@@ -1,0 +1,8 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from MB2_SY_d.
+# Mamba-2 2.7B decode, read-out y = C . h, per head: C (128) times the
+# 128 x 64 state, 80 heads (G). The state is the weight tensor here, so its
+# read (128 x 64 x 80 per layer) is counted. Each state value is used once.
+problem:
+  <<<: *problem_base
+  instance: {C: 128, M: 64, P: 1, G: 2560}

@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 8k prefill (8192 tokens, not chunked), RoPE on decoupled parts (128 x 64 + 64), element-wise
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 8256, P: 8192}

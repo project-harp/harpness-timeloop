@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from L8_F2_d.
+# Llama-3.1-8B decode, FFN down projection: 14336 -> 4096
+problem:
+  <<<: *problem_base
+  instance: {C: 14336, M: 4096, P: 32}

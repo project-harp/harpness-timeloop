@@ -1,0 +1,9 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from MB2_SU_d.
+# Mamba-2 2.7B decode, state update h <- h + B (x) x, per head: B (128) times
+# x (64 head dim) as a rank-1 product, 80 heads (G). The state is the output
+# tensor here, so its write (128 x 64 x 80 per layer) is counted; the decay
+# multiply is folded in as one op per element.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 128, P: 64, G: 2560}

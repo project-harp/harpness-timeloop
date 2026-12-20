@@ -1,0 +1,45 @@
+# Llama-3.1-8B, 8k chunked-prefill study (written by run_scripts/make_chunked.py;
+# do not edit by hand). Prompt 8192 tokens; in-flight decode at context 8704,
+# 500 tokens. Shapes: layer_shapes/llama31-8b-8k-high (L8K_*_c, _cNN, _p) and
+# -8k-low (L8K_*_d); decode linear ops reuse L8_*_d. Run the wrapper with --fused.
+# Use with designs_genai.yaml.
+# Non-chunked, HARP designs: prefill on high and decode on low, concurrently.
+
+layers:
+  prefill8k:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_p}
+      - {name: K, deps: [], unit: high, stats: L8K_K_p}
+      - {name: V, deps: [], unit: high, stats: L8K_K_p}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_p}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_p, count: 2}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_p, count: 2}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_p, count: 2}
+      - {name: Zo, deps: [AttnV], unit: high, stats: L8K_Q_p}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_p}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_p}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_p}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_p}
+
+  decode8k:
+    ops:
+      - {name: Q, deps: [], unit: low, stats: L8_Q_d}
+      - {name: K, deps: [], unit: low, stats: L8_K_d}
+      - {name: V, deps: [], unit: low, stats: L8_K_d}
+      - {name: rope, deps: [Q, K], unit: low, stats: L8_ROPE_d}
+      - {name: QK, deps: [rope], unit: low, stats: L8K_L_d}
+      - {name: smax, deps: [QK], unit: low, stats: L8K_SM_d}
+      - {name: AttnV, deps: [smax, V], unit: low, stats: L8K_A_d}
+      - {name: Zo, deps: [AttnV], unit: low, stats: L8_Q_d}
+      - {name: FC1a, deps: [Zo], unit: low, stats: L8_F1_d}
+      - {name: FC1b, deps: [Zo], unit: low, stats: L8_F1_d}
+      - {name: act, deps: [FC1a, FC1b], unit: low, stats: L8_ACT_d}
+      - {name: FC2, deps: [act], unit: low, stats: L8_F2_d}
+
+graphs:
+  - name: prefill
+    segments:
+      - {pattern: [prefill8k], repeat: 32, tag: prefill}
+  - name: decode
+    segments:
+      - {pattern: [decode8k], repeat: 16000, tag: decode, step: 32}

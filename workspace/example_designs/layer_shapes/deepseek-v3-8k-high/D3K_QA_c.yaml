@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 chunked prefill iteration (512 chunk + 1 decode token), Q down-projection 7168 -> 1536
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 1536, P: 513}

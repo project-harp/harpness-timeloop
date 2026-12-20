@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-8B chunked prefill, chunk 1 of 16: 512 queries over 512 keys, QK^T (G = 8 KV groups, 4 query heads folded into P)
+problem:
+  <<<: *problem_base
+  instance: {C: 128, M: 512, P: 2048, G: 8}

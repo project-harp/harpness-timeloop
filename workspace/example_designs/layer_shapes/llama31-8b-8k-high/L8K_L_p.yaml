@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-8B 8k prefill (8192 tokens, not chunked), QK^T for 4 of the 8 KV groups (run with count 2 to fit DRAM)
+problem:
+  <<<: *problem_base
+  instance: {C: 128, M: 8192, P: 32768, G: 4}

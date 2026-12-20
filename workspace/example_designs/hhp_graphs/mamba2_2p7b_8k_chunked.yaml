@@ -1,0 +1,41 @@
+# Mamba-2 2.7B, 8k chunked-prefill study (written by run_scripts/make_chunked.py;
+# do not edit by hand). Prompt 8192 tokens; in-flight decode, 500 tokens
+# (decode is context-independent, reuses MB2_*_d). Shapes:
+# layer_shapes/mamba2-2.7b-8k-high (M2K_*_c, M2K_*_p). Use with designs_genai.yaml.
+# Chunked: 16 iterations of 64 layers, each a 512-token chunk fused with one
+# decode token (IN, SSD, GATE, OUT on high; the decode token's conv and state
+# update dCONV/dSU/dSY on low, concurrently), then the remaining decode-only
+# tokens on low. Homogeneous (unit_map low -> high) runs all on one unit. Use as
+# both --graph and --baseline-graph.
+
+layers:
+  chunk:
+    ops:
+      - {name: IN, deps: [], unit: high, stats: M2K_IN_c}
+      - {name: CONV, deps: [IN], unit: high, stats: M2K_CONV_c}
+      - {name: CB, deps: [CONV], unit: high, stats: M2K_CB_c}
+      - {name: MASK, deps: [CB], unit: high, stats: M2K_MASK_c}
+      - {name: YD, deps: [MASK], unit: high, stats: M2K_YD_c}
+      - {name: ST, deps: [CONV], unit: high, stats: M2K_ST_c}
+      - {name: SCAN, deps: [ST], unit: high, stats: M2K_SCAN_c}
+      - {name: YO, deps: [SCAN], unit: high, stats: M2K_YO_c}
+      - {name: dCONV, deps: [IN], unit: low, stats: MB2_CONV_d}
+      - {name: dSU, deps: [dCONV], unit: low, stats: MB2_SU_d}
+      - {name: dSY, deps: [dSU], unit: low, stats: MB2_SY_d}
+      - {name: GATE, deps: [YD, YO, dSY], unit: high, stats: M2K_GATE_c}
+      - {name: OUT, deps: [GATE], unit: high, stats: M2K_OUT_c}
+
+  decode:
+    ops:
+      - {name: IN, deps: [], unit: low, stats: MB2_IN_d}
+      - {name: CONV, deps: [IN], unit: low, stats: MB2_CONV_d}
+      - {name: SU, deps: [CONV], unit: low, stats: MB2_SU_d}
+      - {name: SY, deps: [SU], unit: low, stats: MB2_SY_d}
+      - {name: GATE, deps: [SY], unit: low, stats: MB2_GATE_d}
+      - {name: OUT, deps: [GATE], unit: low, stats: MB2_OUT_d}
+
+graphs:
+  - name: serve
+    segments:
+      - {pattern: [chunk], repeat: 1024, tag: prefill, step: 64}
+      - {pattern: [decode], repeat: 30976, tag: decode, step: 64}

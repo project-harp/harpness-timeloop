@@ -1,0 +1,8 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from DS3_ABS_d.
+# DeepSeek-V3 decode (absorbed), fold the K up-projection into the query:
+# per head, 128-wide query content x (128 -> 512) gives a query in the
+# latent space. G = 128 heads.
+problem:
+  <<<: *problem_base
+  instance: {C: 128, M: 512, P: 32, G: 128}

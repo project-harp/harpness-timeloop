@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 chunked prefill iteration (512 chunk + 1 decode token), dense FFN gate or up 7168 -> 18432
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 18432, P: 513}

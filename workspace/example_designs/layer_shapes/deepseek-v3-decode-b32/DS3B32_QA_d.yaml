@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from DS3_QA_d.
+# DeepSeek-V3 decode, Q down-projection: 1 token x 7168 -> 1536
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 1536, P: 32}

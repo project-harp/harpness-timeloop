@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 8k prefill (8192 tokens, not chunked), AttnV for 16 of the 128 heads (count 8)
+problem:
+  <<<: *problem_base
+  instance: {C: 8192, M: 128, P: 8192, G: 16}

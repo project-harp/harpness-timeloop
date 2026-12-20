@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from MB2_CONV_d.
+# Mamba-2 2.7B decode, depthwise conv step: each of 5376 channels combines
+# the new value with its last 3 (kernel R = 4), 1 output token.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 1, P: 32, R: 4, G: 5376}

@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 8k prefill (8192 tokens, not chunked), Q down-projection 7168 -> 1536
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 1536, P: 8192}

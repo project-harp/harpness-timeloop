@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-8B decode at context 8704, AttnV
+problem:
+  <<<: *problem_base
+  instance: {C: 8704, M: 128, P: 4, G: 8}

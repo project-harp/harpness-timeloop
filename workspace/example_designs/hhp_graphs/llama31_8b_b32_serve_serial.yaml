@@ -1,0 +1,40 @@
+# llama31_8b serving at batch 32 (make_batched.py, 6 Dec): 32 prefills (one per
+# arriving request) + 1000 decode steps of batch 32. Decode stats from
+# layer_shapes/llama31-8b-decode-b32; prefill stats unchanged.
+
+layers:
+  prefill:
+    ops:
+      - {name: Q,     deps: [],            unit: high, stats: L8_Q_p}
+      - {name: K,     deps: [],            unit: high, stats: L8_K_p}
+      - {name: V,     deps: [],            unit: high, stats: L8_K_p}
+      - {name: rope,  deps: [Q, K],        unit: high, stats: L8_ROPE_p}
+      - {name: QK,    deps: [rope],        unit: high, stats: L8_L_p}
+      - {name: smax,  deps: [QK],          unit: high, stats: L8_SM_p}
+      - {name: AttnV, deps: [smax, V],     unit: high, stats: L8_A_p}
+      - {name: Zo,    deps: [AttnV],       unit: high, stats: L8_Q_p}
+      - {name: FC1a,  deps: [Zo],          unit: high, stats: L8_F1_p}   # gate
+      - {name: FC1b,  deps: [Zo],          unit: high, stats: L8_F1_p}   # up
+      - {name: act,   deps: [FC1a, FC1b],  unit: high, stats: L8_ACT_p}
+      - {name: FC2,   deps: [act],         unit: high, stats: L8_F2_p}
+
+  decode:
+    ops:
+      - {name: Q,     deps: [],            unit: low, stats: L8B32_Q_d}
+      - {name: K,     deps: [],            unit: low, stats: L8B32_K_d}
+      - {name: V,     deps: [],            unit: low, stats: L8B32_K_d}
+      - {name: rope,  deps: [Q, K],        unit: low, stats: L8B32_ROPE_d}
+      - {name: QK,    deps: [rope],        unit: low, stats: L8B32_L_d}
+      - {name: smax,  deps: [QK],          unit: low, stats: L8B32_SM_d}
+      - {name: AttnV, deps: [smax, V],     unit: low, stats: L8B32_A_d}
+      - {name: Zo,    deps: [AttnV],       unit: low, stats: L8B32_Q_d}
+      - {name: FC1a,  deps: [Zo],          unit: low, stats: L8B32_F1_d}
+      - {name: FC1b,  deps: [Zo],          unit: low, stats: L8B32_F1_d}
+      - {name: act,   deps: [FC1a, FC1b],  unit: low, stats: L8B32_ACT_d}
+      - {name: FC2,   deps: [act],         unit: low, stats: L8B32_F2_d}
+
+graphs:
+  - name: serve
+    segments:
+      - {pattern: [prefill], repeat: 1024, tag: prefill}
+      - {pattern: [decode], repeat: 32000, tag: decode, step: 32}

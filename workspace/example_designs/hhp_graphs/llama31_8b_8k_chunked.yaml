@@ -1,0 +1,336 @@
+# Llama-3.1-8B, 8k chunked-prefill study (written by run_scripts/make_chunked.py;
+# do not edit by hand). Prompt 8192 tokens; in-flight decode at context 8704,
+# 500 tokens. Shapes: layer_shapes/llama31-8b-8k-high (L8K_*_c, _cNN, _p) and
+# -8k-low (L8K_*_d); decode linear ops reuse L8_*_d. Run the wrapper with --fused.
+# Use with designs_genai.yaml.
+# Chunked: 16 iterations, each one 512-token chunk fused with one decode
+# token (linear ops at 513 tokens on high; chunk attention on high; the decode
+# token's attention, dQK/dsmax/dAttnV, on low: attention offload), then the
+# remaining decode-only tokens on low. On the homogeneous design (unit_map
+# low -> high) everything runs on its one unit. Use as both --graph and
+# --baseline-graph.
+
+layers:
+  chunk01:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c01}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c01}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c01}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk02:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c01, interp: [L8K_L_c04, 0.3333]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c01, interp: [L8K_SM_c04, 0.3333]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c01, interp: [L8K_A_c04, 0.3333]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk03:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c01, interp: [L8K_L_c04, 0.6667]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c01, interp: [L8K_SM_c04, 0.6667]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c01, interp: [L8K_A_c04, 0.6667]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk04:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c04}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c04}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c04}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk05:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c04, interp: [L8K_L_c08, 0.25]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c04, interp: [L8K_SM_c08, 0.25]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c04, interp: [L8K_A_c08, 0.25]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk06:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c04, interp: [L8K_L_c08, 0.5]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c04, interp: [L8K_SM_c08, 0.5]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c04, interp: [L8K_A_c08, 0.5]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk07:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c04, interp: [L8K_L_c08, 0.75]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c04, interp: [L8K_SM_c08, 0.75]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c04, interp: [L8K_A_c08, 0.75]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk08:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c08}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c08}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c08}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk09:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c08, interp: [L8K_L_c12, 0.25]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c08, interp: [L8K_SM_c12, 0.25]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c08, interp: [L8K_A_c12, 0.25]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk10:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c08, interp: [L8K_L_c12, 0.5]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c08, interp: [L8K_SM_c12, 0.5]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c08, interp: [L8K_A_c12, 0.5]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk11:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c08, interp: [L8K_L_c12, 0.75]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c08, interp: [L8K_SM_c12, 0.75]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c08, interp: [L8K_A_c12, 0.75]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk12:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c12}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c12}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c12}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk13:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c12, interp: [L8K_L_c16, 0.25]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c12, interp: [L8K_SM_c16, 0.25]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c12, interp: [L8K_A_c16, 0.25]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk14:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c12, interp: [L8K_L_c16, 0.5]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c12, interp: [L8K_SM_c16, 0.5]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c12, interp: [L8K_A_c16, 0.5]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk15:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c12, interp: [L8K_L_c16, 0.75]}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c12, interp: [L8K_SM_c16, 0.75]}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c12, interp: [L8K_A_c16, 0.75]}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  chunk16:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_c}
+      - {name: K, deps: [], unit: high, stats: L8K_K_c}
+      - {name: V, deps: [], unit: high, stats: L8K_K_c}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_c}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_c16}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_c16}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_c16}
+      - {name: dQK, deps: [rope], unit: low, stats: L8K_L_d, onchip: [Outputs]}
+      - {name: dsmax, deps: [dQK], unit: low, stats: L8K_SM_d, onchip: [Inputs, Outputs]}
+      - {name: dAttnV, deps: [dsmax, V], unit: low, stats: L8K_A_d, onchip: [Inputs]}
+      - {name: Zo, deps: [AttnV, dAttnV], unit: high, stats: L8K_Q_c}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_c}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_c}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_c}
+
+  decode8k:
+    ops:
+      - {name: Q, deps: [], unit: low, stats: L8_Q_d}
+      - {name: K, deps: [], unit: low, stats: L8_K_d}
+      - {name: V, deps: [], unit: low, stats: L8_K_d}
+      - {name: rope, deps: [Q, K], unit: low, stats: L8_ROPE_d}
+      - {name: QK, deps: [rope], unit: low, stats: L8K_L_d}
+      - {name: smax, deps: [QK], unit: low, stats: L8K_SM_d}
+      - {name: AttnV, deps: [smax, V], unit: low, stats: L8K_A_d}
+      - {name: Zo, deps: [AttnV], unit: low, stats: L8_Q_d}
+      - {name: FC1a, deps: [Zo], unit: low, stats: L8_F1_d}
+      - {name: FC1b, deps: [Zo], unit: low, stats: L8_F1_d}
+      - {name: act, deps: [FC1a, FC1b], unit: low, stats: L8_ACT_d}
+      - {name: FC2, deps: [act], unit: low, stats: L8_F2_d}
+
+graphs:
+  - name: serve
+    segments:
+      - {pattern: [chunk01], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk02], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk03], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk04], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk05], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk06], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk07], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk08], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk09], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk10], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk11], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk12], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk13], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk14], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk15], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [chunk16], repeat: 32, tag: prefill, step: 32}
+      - {pattern: [decode8k], repeat: 15488, tag: decode, step: 32}

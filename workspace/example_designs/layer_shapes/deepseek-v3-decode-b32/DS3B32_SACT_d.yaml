@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from DS3_SACT_d.
+# DeepSeek-V3 decode, shared expert SiLU(gate) * up, element-wise as a
+# reduction-free matrix op: C = 1, M = 2048, P = batch (1).
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 2048, P: 32}

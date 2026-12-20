@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 chunked prefill iteration (512 chunk + 1 decode token), KV down-projection 7168 -> 576 (cached latent + RoPE key)
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 576, P: 513}

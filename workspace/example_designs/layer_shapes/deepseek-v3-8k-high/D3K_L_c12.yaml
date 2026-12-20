@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 chunked prefill, chunk 12 of 16: 512 queries over 6144 keys, QK^T non-absorbed (head dim 192, G = 128 heads)
+problem:
+  <<<: *problem_base
+  instance: {C: 192, M: 6144, P: 512, G: 128}

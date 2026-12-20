@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 8k prefill (8192 tokens, not chunked), KV up-projection 512 -> 128 heads x (128 K + 128 V), 8192 new tokens
+problem:
+  <<<: *problem_base
+  instance: {C: 512, M: 32768, P: 8192}

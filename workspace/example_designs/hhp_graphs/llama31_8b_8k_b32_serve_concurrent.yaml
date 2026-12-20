@@ -1,0 +1,41 @@
+# Llama-3.1-8B, 8k prompt, batch 32 (make_8k_b32.py, 10 Dec): 32 prefills + 1000
+# decode steps of batch 32 at context 8704. Run the wrapper with --fused.
+
+layers:
+  prefill8k:
+    ops:
+      - {name: Q, deps: [], unit: high, stats: L8K_Q_p}
+      - {name: K, deps: [], unit: high, stats: L8K_K_p}
+      - {name: V, deps: [], unit: high, stats: L8K_K_p}
+      - {name: rope, deps: [Q, K], unit: high, stats: L8K_ROPE_p}
+      - {name: QK, deps: [rope], unit: high, stats: L8K_L_p, count: 2}
+      - {name: smax, deps: [QK], unit: high, stats: L8K_SM_p, count: 2}
+      - {name: AttnV, deps: [smax, V], unit: high, stats: L8K_A_p, count: 2}
+      - {name: Zo, deps: [AttnV], unit: high, stats: L8K_Q_p}
+      - {name: FC1a, deps: [Zo], unit: high, stats: L8K_F1_p}
+      - {name: FC1b, deps: [Zo], unit: high, stats: L8K_F1_p}
+      - {name: act, deps: [FC1a, FC1b], unit: high, stats: L8K_ACT_p}
+      - {name: FC2, deps: [act], unit: high, stats: L8K_F2_p}
+
+  decode8k:
+    ops:
+      - {name: Q, deps: [], unit: low, stats: L8B32_Q_d}
+      - {name: K, deps: [], unit: low, stats: L8B32_K_d}
+      - {name: V, deps: [], unit: low, stats: L8B32_K_d}
+      - {name: rope, deps: [Q, K], unit: low, stats: L8B32_ROPE_d}
+      - {name: QK, deps: [rope], unit: low, stats: L8KB32_L_d}
+      - {name: smax, deps: [QK], unit: low, stats: L8KB32_SM_d}
+      - {name: AttnV, deps: [smax, V], unit: low, stats: L8KB32_A_d}
+      - {name: Zo, deps: [AttnV], unit: low, stats: L8B32_Q_d}
+      - {name: FC1a, deps: [Zo], unit: low, stats: L8B32_F1_d}
+      - {name: FC1b, deps: [Zo], unit: low, stats: L8B32_F1_d}
+      - {name: act, deps: [FC1a, FC1b], unit: low, stats: L8B32_ACT_d}
+      - {name: FC2, deps: [act], unit: low, stats: L8B32_F2_d}
+
+graphs:
+  - name: prefill
+    segments:
+      - {pattern: [prefill8k], repeat: 1024, tag: prefill}
+  - name: decode
+    segments:
+      - {pattern: [decode8k], repeat: 32000, tag: decode, step: 32}

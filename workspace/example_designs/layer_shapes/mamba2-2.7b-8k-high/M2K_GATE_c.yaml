@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B chunked prefill iteration (512 chunk + 1 decode token; SSD over the chunk only), y * SiLU(z), element-wise
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 5120, P: 513}

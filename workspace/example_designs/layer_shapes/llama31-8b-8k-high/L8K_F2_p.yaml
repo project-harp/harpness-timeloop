@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-8B 8k prefill (8192 tokens, not chunked), FFN down
+problem:
+  <<<: *problem_base
+  instance: {C: 14336, M: 4096, P: 8192}

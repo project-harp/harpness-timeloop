@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# BATCH 32 (6 Dec, make_batched.py): derived from DS3_D_d.
+# DeepSeek-V3 decode, output (dense) projection: 128 heads x 128 -> 7168
+problem:
+  <<<: *problem_base
+  instance: {C: 16384, M: 7168, P: 32}

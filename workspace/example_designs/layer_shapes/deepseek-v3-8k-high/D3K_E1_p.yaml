@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 8k prefill (8192 tokens, not chunked), one routed expert's gate or up 7168 -> 2048; 8192 tokens x 8 / 256 ~ 256 per expert (even routing), run with count 256
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 2048, P: 256}

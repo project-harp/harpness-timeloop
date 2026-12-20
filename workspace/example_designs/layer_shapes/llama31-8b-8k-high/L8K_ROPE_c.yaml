@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-8B chunked prefill iteration (512 chunk tokens + 1 decode token = 513), RoPE on Q and K, element-wise (C = 1, M = 40 heads x 128)
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 5120, P: 513}
