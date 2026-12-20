@@ -6,7 +6,9 @@ each operation of a model with **unmodified** Timeloop and Accelergy on the sub-
 that runs it, then schedules the whole model (dependencies, concurrent prefill and decode,
 attention fusion) and reports latency, energy, TTFT and inter-token latency.
 
-**Quick start** (tested only on arm64 / Apple silicon; the x86 image is pinned but untested)
+**Quick start** (tested only on arm64 / Apple silicon; the x86 image is pinned but untested).
+Harpness is run from the command line inside the container; it has not been tested through
+Jupyter notebooks.
 
 ```
 sh run_docker.sh                           # arm64 (Apple silicon): start the container and open a shell
@@ -46,7 +48,8 @@ Please find the respective directories and more detailed descriptions under `wor
 
 ## Using Docker
 
-*(For Harpness, use the Quick start above; `docker-compose.yaml` in this fork is already set up.)*
+*(For Harpness, use the Quick start above; `docker-compose.yaml` in this fork is already set up.
+Harpness is command-line only; the Jupyter setup below has not been tested with it.)*
 
 We provide a docker with built-in tools for you to get started
 

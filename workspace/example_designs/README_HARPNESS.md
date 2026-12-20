@@ -29,6 +29,9 @@ the two commands can also be run by hand.
 **Harpness has been tested only on arm64 (Apple silicon).** The x86 image is the upstream
 build pinned on the same date; it has not been tested with Harpness.
 
+**Harpness is command-line only.** Run every command from a shell inside the container
+(`run_docker.sh` opens one); it has not been tested through Jupyter notebooks.
+
 Then, inside the container:
 
 ```
