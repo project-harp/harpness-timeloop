@@ -35,8 +35,6 @@ services:
   tutorial:
     hostname: tutorial
     image: ${HARPNESS_IMAGE:-timeloopaccelergy/timeloop-accelergy-pytorch@sha256:3ecdd68237d34855d2046a551aada00a8a1c0452e5136b62c206113e66647863}
-    ports:
-      - "8888:8888"
     volumes:
       - ./workspace:/home/workspace
     environment:
