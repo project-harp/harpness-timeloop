@@ -32,11 +32,11 @@ inside the pinned Docker image in `docker-compose.yaml`.If you use Harpness, ple
 listed in the Citation section further down.
 
 ```BibTeX
-@misc{harpness,
-  author       = {Garg, Raveesh and Pellauer, Michael and Krishna, Tushar},
-  title        = {Characterizing the Design Space of Heterogeneous and Hierarchical Processors for {LLMs}},
-  year         = {2026},
-  howpublished = {arXiv preprint},
+@article{garg2026characterizing,
+  title={Characterizing the Design Space of Heterogeneous and Hierarchical Processors for LLMs},
+  author={Garg, Raveesh and Pellauer, Michael and Krishna, Tushar},
+  journal={arXiv preprint arXiv:2502.13113},
+  year={2026}
 }
 ```
 

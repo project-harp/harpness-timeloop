@@ -233,11 +233,11 @@ If you use Harpness, please cite our paper and the Timeloop and Accelergy papers
 top-level `README.md`:
 
 ```BibTeX
-@misc{harpness,
-  author       = {Garg, Raveesh and Pellauer, Michael and Krishna, Tushar},
-  title        = {Characterizing the Design Space of Heterogeneous and Hierarchical Processors for {LLMs}},
-  year         = {2026},
-  howpublished = {arXiv preprint},
+@article{garg2026characterizing,
+  title={Characterizing the Design Space of Heterogeneous and Hierarchical Processors for LLMs},
+  author={Garg, Raveesh and Pellauer, Michael and Krishna, Tushar},
+  journal={arXiv preprint arXiv:2502.13113},
+  year={2026}
 }
 ```
 
