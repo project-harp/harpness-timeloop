@@ -70,6 +70,59 @@ CSV tables to `results/<model>/` with `collect_stats.py`:
 The Timeloop stage takes the longest; if those runs are already done, skip it with
 `SKIP_TIMELOOP=1 bash run_scripts/run_model_all_stats.sh llama31-8b`.
 
+## Examples
+
+Each design's units are listed in `hhp_graphs/designs_genai.yaml`. High-reuse units run the
+`<model>-prefill` shapes, low-reuse units the `<model>-decode` shapes, homogeneous units
+`<model>-all`. Run Timeloop for a design's units first, then the wrapper.
+
+**Llama-3.1-8B latency and energy on one design (cross-depth):**
+
+```
+python3 run_hhp_designs_genai.py --architecture=hierarchical_cross-depth_high --problem=llama31-8b-prefill
+python3 run_hhp_designs_genai.py --architecture=hierarchical_cross-depth_low  --problem=llama31-8b-decode
+python3 hhp_wrapper.py hhp_graphs/designs_genai.yaml --design cross-depth \
+    --graph hhp_graphs/llama31_8b_serve_concurrent.yaml --workload llama31_8b --out results
+```
+
+Prints total cycles, energy, TTFT and inter-token latency (in cycles) and per-op details.
+
+**A group of designs against the homogeneous baseline:**
+
+```
+python3 run_hhp_designs_genai.py --architecture=leaf_homogeneous     --problem=llama31-8b-all
+python3 run_hhp_designs_genai.py --architecture=leaf_cross-node_high --problem=llama31-8b-prefill
+python3 run_hhp_designs_genai.py --architecture=leaf_cross-node_low  --problem=llama31-8b-decode
+# (plus the cross-depth runs above)
+python3 hhp_wrapper.py hhp_graphs/designs_genai.yaml --design cross-node cross-depth \
+    --graph hhp_graphs/llama31_8b_serve_concurrent.yaml \
+    --baseline homogeneous --baseline-graph hhp_graphs/llama31_8b_serve_serial.yaml \
+    --workload llama31_8b --out results
+```
+
+Adds a table of speedup, energy, TTFT and ITL relative to the baseline
+(`results/llama31_8b_summary.csv`).
+
+**Compound design** (three units, its own graph):
+
+```
+python3 run_hhp_designs_genai.py --architecture=compound_gemm_high --problem=llama31-8b-prefill
+python3 run_hhp_designs_genai.py --architecture=compound_attn_high --problem=llama31-8b-prefill
+python3 run_hhp_designs_genai.py --architecture=hierarchical_cross-depth_low --problem=llama31-8b-decode
+python3 hhp_wrapper.py hhp_graphs/designs_genai.yaml --design compound \
+    --graph hhp_graphs/llama31_8b_serve_compound.yaml --workload llama31_8b_compound --out results
+```
+
+**Variations:** add `--fused` for fused attention (use a distinct `--workload`, e.g.
+`llama31_8b_fused`), `--idle-leakage` to charge leakage while a unit is idle; swap
+`llama31-8b`/`llama31_8b` for another model (e.g. `mistral-7b`/`mistral_7b`).
+
+**One shape on one unit** (plain Timeloop output in `<unit>/outputs/<shape>/`):
+
+```
+python3 run_hhp_designs_genai.py --architecture=leaf_cross-node_low --problem=llama31-8b-decode/L8_Q_d.yaml
+```
+
 ## Layout
 
 | Path | Contents |
