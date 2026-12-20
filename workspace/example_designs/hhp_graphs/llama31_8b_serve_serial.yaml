@@ -1,5 +1,5 @@
 # Llama-3.1-8B serving, homogeneous baseline: the same work as
-# llama31_8b_serve_concurrent.yaml (prefill of one request, 500 decode steps
+# llama31_8b_serve_concurrent.yaml (prefill of one request, 1000 decode steps
 # of another), run monolithically as one graph, prefill then decode.
 # Use with a monolithic design (unit_map: {low: high}).
 #

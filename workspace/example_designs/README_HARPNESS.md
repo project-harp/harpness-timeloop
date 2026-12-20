@@ -49,6 +49,27 @@ python3 hhp_wrapper.py hhp_graphs/designs_genai.yaml --all \
 The wrapper prints a speedup and energy table and writes `results/<workload>_summary.csv`
 plus per-design JSON files (energy by component, serving metrics, per-op cycles).
 
+**Every statistic for one model, in one command:**
+
+```
+bash run_scripts/run_model_all_stats.sh llama31-8b     # any decoder model in layer_shapes/
+```
+
+This runs the model on every decoder unit, runs the wrapper on every decoder design (unfused
+and with `--fused`, with `--idle-leakage`; the compound design on its own graph), and writes
+CSV tables to `results/<model>/` with `collect_stats.py`:
+
+| File | Contents |
+|---|---|
+| `overview.csv` | Per design: cycles, energy, TTFT, ITL (mean, max), tokens, per-graph finish, per-unit busy cycles |
+| `energy_breakdown.csv` | Energy per design, unit and component (MAC, each buffer, DRAM, idle leakage) |
+| `*_ops.csv` | Per op: cycles, energy, utilization, bandwidth throttling, DRAM accesses |
+| `*_summary.csv` | Speedup, energy, TTFT and ITL relative to the homogeneous baseline |
+| `segments.csv`, `token_times.csv` | Start and end of each prefill and decode segment; finish cycle of every token |
+
+The Timeloop stage takes the longest; if those runs are already done, skip it with
+`SKIP_TIMELOOP=1 bash run_scripts/run_model_all_stats.sh llama31-8b`.
+
 ## Layout
 
 | Path | Contents |
@@ -58,7 +79,8 @@ plus per-design JSON files (energy by component, serving metrics, per-op cycles)
 | `hhp_graphs/designs_*.yaml` | Configurations: which units form each design (e.g. `cross-depth: {high: ..., low: ...}`). |
 | `hhp_graphs/<model>_serve_*.yaml` | Workload graphs: layers of operations with dependencies and unit assignment, composed into a model. |
 | `hhp_wrapper.py` | The composition step (never runs Timeloop itself). |
-| `run_hhp_designs_*.py`, `run_scripts/` | Run the Timeloop mapper for a set of shapes on a set of units. |
+| `run_hhp_designs_*.py`, `run_scripts/` | Run the Timeloop mapper for a set of shapes on a set of units; `run_scripts/run_model_all_stats.sh` runs everything for one model. |
+| `collect_stats.py` | Flattens the wrapper's JSON results in a folder into CSV tables. |
 
 See `hhp_graphs/README.md` for the graph format (ops, `deps`, `count`, `segments`, `tag`, `step`).
 
