@@ -10,7 +10,7 @@ attention fusion) and reports latency, energy, TTFT and inter-token latency.
 
 ```
 docker compose up -d                       # Apple silicon / arm64 (x86: see docker-compose.yaml)
-docker compose exec tutorial bash
+docker compose exec tutorial bash          # or run both steps with: sh run_docker.sh
 cd /home/workspace/example_designs
 bash example_hhp_script.sh                 # BERT-large, homogeneous vs cross-node
 ```

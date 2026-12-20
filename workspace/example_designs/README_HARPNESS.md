@@ -17,8 +17,11 @@ not affect it. From the repository root:
 docker compose up -d                       # Apple silicon / arm64
 # x86 (Intel, AMD):
 # HARPNESS_IMAGE=timeloopaccelergy/timeloop-accelergy-pytorch@sha256:4cf9fa1b52a90eee67c6585872fc47e90e83c2ca8e067244e4d1f4ca84e8dce8 docker compose up -d
-docker compose exec tutorial bash
+docker compose exec tutorial bash          # or run both steps with: sh run_docker.sh
 ```
+
+Harpness was tested on the arm64 image. The x86 image is the upstream build pinned on the same
+date; it has not been tested with Harpness.
 
 Then, inside the container:
 
