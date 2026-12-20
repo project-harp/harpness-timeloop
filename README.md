@@ -9,8 +9,11 @@ attention fusion) and reports latency, energy, TTFT and inter-token latency.
 **Quick start**
 
 ```
-docker compose up -d                       # Apple silicon / arm64 (x86: see docker-compose.yaml)
-docker compose exec tutorial bash          # or run both steps with: sh run_docker.sh
+sh run_docker.sh                           # arm64 (Apple silicon): start the container and open a shell
+# x86 (Intel, AMD):
+# HARPNESS_IMAGE=timeloopaccelergy/timeloop-accelergy-pytorch@sha256:4cf9fa1b52a90eee67c6585872fc47e90e83c2ca8e067244e4d1f4ca84e8dce8 sh run_docker.sh
+
+# inside the container:
 cd /home/workspace/example_designs
 bash example_hhp_script.sh                 # BERT-large, homogeneous vs cross-node
 ```
