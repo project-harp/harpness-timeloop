@@ -32,7 +32,7 @@ inside the pinned Docker image in `docker-compose.yaml`.If you use Harpness, ple
 listed in the Citation section further down.
 
 ```BibTeX
-@article{garg2026characterizing,
+@article{garg2026harp,
   title={Characterizing the Design Space of Heterogeneous and Hierarchical Processors for LLMs},
   author={Garg, Raveesh and Pellauer, Michael and Krishna, Tushar},
   journal={arXiv preprint arXiv:2502.13113},
