@@ -1,0 +1,81 @@
+# Buffer-split sweep (8 Dec): cross-depth, low-reuse L2 = 2 MB. High unit.
+# Same as hierarchical_cross-depth_high except:
+#   L2   65,536 rows x 32 B = 2 MB   (default 104,857 = 3.2 MB)
+# Total L2 stays 131,072 rows (4 MB) with hierarchical_cross-depth_low_cap2.
+# PEs, L1 and DRAM bandwidth (512) unchanged.
+architecture:
+  version: 0.4
+  nodes:
+  - !Container
+    name: System
+    attributes:
+      technology: "45nm"
+      datawidth: 8
+
+  - !Component
+    name: DRAM
+    class: DRAM
+    attributes:
+      type: "LPDDR4"
+      width: 8
+      depth: 2000000000
+      datawidth: 8
+      read_bandwidth: 512
+      write_bandwidth: 512
+      rw_bandwidth: 512
+      shared_bandwidth: 512
+
+  - !Container
+    name: OnChip
+
+  - !Component
+    name: L2
+    class: smartbuffer_SRAM
+    attributes:
+      depth: 65536
+      width: 256
+      datawidth: 8
+      n_banks: 32
+    constraints:
+      dataspace: {keep: [Inputs, Weights, Outputs]}
+
+  - !Container
+    name: Leaves
+    spatial: {meshX: 32}
+    constraints:
+      spatial:
+        factors_only: [M=32, P=1, C=1]
+
+  - !Component
+    name: L1
+    class: smartbuffer_SRAM
+    attributes:
+      depth: 16384
+      width: 64
+      datawidth: 8
+    constraints:
+      dataspace: {keep: [Inputs, Weights, Outputs]}
+
+  - !Container
+    name: PEArray
+    spatial: {meshX: 32, meshY: 32}
+    constraints:
+      spatial:
+        factors_only: [M=1, P=32, C=32]
+
+  - !Component
+    name: RF
+    class: smartbuffer_RF
+    attributes:
+      depth: 64
+      width: 8
+      datawidth: 8
+    constraints:
+      dataspace: {keep: [Inputs, Outputs, Weights]}
+
+  - !Component
+    name: MAC
+    class: intmac
+    attributes:
+      multiplier_width: 1
+      adder_width: 1

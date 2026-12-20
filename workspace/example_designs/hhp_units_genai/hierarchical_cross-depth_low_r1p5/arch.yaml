@@ -1,0 +1,64 @@
+# PE-ratio sweep (27 Nov): cross-depth at 1.5:1 instead of 4:1. Low unit.
+# Same as hierarchical_cross-depth_low except:
+#   PEs  128 x 128 = 16,384   (4:1 version: 64 x 128 = 8,192)
+#   L2   52,429 = 40% of 131,072
+# DRAM bandwidth (1536) unchanged. Pairs with hierarchical_cross-depth_high_r1p5.
+architecture:
+  version: 0.4
+  nodes:
+  - !Container
+    name: System
+    attributes:
+      technology: "45nm"
+      datawidth: 8
+
+  - !Component
+    name: DRAM
+    class: DRAM
+    attributes:
+      type: "LPDDR4"
+      width: 8
+      depth: 2000000000
+      datawidth: 8
+      read_bandwidth: 1536
+      write_bandwidth: 1536
+      rw_bandwidth: 1536
+      shared_bandwidth: 1536
+
+  - !Container
+    name: OnChip
+
+  - !Component
+    name: L2
+    class: smartbuffer_SRAM
+    attributes:
+      depth: 52429
+      width: 256
+      datawidth: 8
+      n_banks: 32
+    constraints:
+      dataspace: {keep: [Inputs, Weights, Outputs]}
+
+  - !Container
+    name: PEArray
+    spatial: {meshX: 128, meshY: 128}
+    constraints:
+      spatial:
+        factors_only: [C=128, M=128, P=1, G=1]
+
+  - !Component
+    name: RF
+    class: smartbuffer_RF
+    attributes:
+      depth: 64
+      width: 8
+      datawidth: 8
+    constraints:
+      dataspace: {keep: [Inputs, Outputs, Weights]}
+
+  - !Component
+    name: MAC
+    class: intmac
+    attributes:
+      multiplier_width: 1
+      adder_width: 1

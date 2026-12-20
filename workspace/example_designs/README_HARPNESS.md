@@ -119,6 +119,41 @@ python3 hhp_wrapper.py hhp_graphs/designs_genai.yaml --design compound \
 `llama31_8b_fused`), `--idle-leakage` to charge leakage while a unit is idle; swap
 `llama31-8b`/`llama31_8b` for another model (e.g. `mistral-7b`/`mistral_7b`).
 
+**Changing parameters: a cross-depth design with a bigger, faster low-reuse unit.**
+Copy the unit, edit its `arch.yaml`, add a design entry, run:
+
+```
+cd hhp_units_genai
+cp -R hierarchical_cross-depth_low my_cd_low && rm -rf my_cd_low/outputs
+# DRAM bandwidth share (four lines): 1536 -> 2048
+sed -i 's/_bandwidth: 1536/_bandwidth: 2048/' my_cd_low/arch.yaml
+# PE array 64 x 128 -> 128 x 128 (array size and its spatial pin together)
+sed -i 's/meshX: 64/meshX: 128/; s/C=64/C=128/' my_cd_low/arch.yaml
+# L2 size: edit `depth:` under L2 the same way
+cd ..
+```
+
+Add to `hhp_graphs/designs_genai.yaml` under `designs:`
+
+```
+  my-cross-depth:
+    units: {high: hierarchical_cross-depth_high, low: my_cd_low}
+```
+
+then run the new unit and compare:
+
+```
+python3 run_hhp_designs_genai.py --architecture=my_cd_low --problem=llama31-8b-decode
+python3 hhp_wrapper.py hhp_graphs/designs_genai.yaml --design cross-depth my-cross-depth \
+    --graph hhp_graphs/llama31_8b_serve_concurrent.yaml \
+    --baseline homogeneous --baseline-graph hhp_graphs/llama31_8b_serve_serial.yaml \
+    --workload llama31_8b --out results
+```
+
+(The cross-depth and homogeneous runs from the examples above are reused.) The same
+pattern works for any attribute in a unit's `arch.yaml`: buffer `depth`, `n_banks`, RF size,
+`meshX`/`meshY` with the matching `factors_only` pins, and the four DRAM bandwidth lines.
+
 **One shape on one unit** (plain Timeloop output in `<unit>/outputs/<shape>/`):
 
 ```

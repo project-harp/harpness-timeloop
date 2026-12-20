@@ -37,3 +37,26 @@ designs:
   compound:
     units: {high: compound_gemm_high, attn: compound_attn_high,
             low: hierarchical_cross-depth_low}
+
+  # --- Parameter variants (examples): each changes one thing in cross-depth ---
+  # PE split 1.5:1 between the high and low unit (default 4:1); L2 split in the same ratio.
+  cross-depth_r1p5:
+    units: {high: hierarchical_cross-depth_high_r1p5, low: hierarchical_cross-depth_low_r1p5}
+  # Buffer split: low-reuse unit gets 2 MB of the 4 MB L2 (default 0.8 MB).
+  cross-depth_cap2:
+    units: {high: hierarchical_cross-depth_high_cap2, low: hierarchical_cross-depth_low_cap2}
+  # Total DRAM bandwidth 1,024 instead of 2,048 (same 1:3 split), with its baseline.
+  homogeneous_bw1024:
+    units: {high: leaf_homogeneous_bw1024}
+    unit_map: {low: high}
+    monolithic: true
+  cross-depth_bw1024:
+    units: {high: hierarchical_cross-depth_high_bw1024, low: hierarchical_cross-depth_low_bw1024}
+  # PIM with internal bandwidth 2x the off-chip link instead of 4x.
+  cross-depth_pim_bw2x:
+    units: {high: hierarchical_cross-depth_high, low: hierarchical_cross-depth_low_pim_bw2x}
+    dram_energy_scale: {low: 0.78}
+  # Homogeneous baseline at batch 32 (for the *_b32_* graphs): batch-32 decode unit.
+  homogeneous_b32:
+    units: {high: leaf_homogeneous, low: leaf_homogeneous_b32}
+    monolithic: true

@@ -1,0 +1,81 @@
+# 9 Dec: HM for batch-32 decode. Same chip as leaf_homogeneous (32 leaves x 40 x 32 =
+# 40,960 PEs, same memories and bandwidth); only the spatial pin changes: P=32 instead of
+# P=40, because a B=32 decode step has 32 tokens. With P=40 Timeloop dropped the
+# constraint ("P=40 exceeds problem dimension P=32") and settled on utilization 0.20;
+# pinning P=32 allows up to 32/40 = 0.80. Used only for the B=32 decode shapes.
+architecture:
+  version: 0.4
+  nodes:
+  - !Container
+    name: System
+    attributes:
+      technology: "45nm"
+      datawidth: 8
+
+  - !Component
+    name: DRAM
+    class: DRAM
+    attributes:
+      type: "LPDDR4"
+      width: 8
+      depth: 2000000000
+      datawidth: 8
+      read_bandwidth: 2048
+      write_bandwidth: 2048
+      rw_bandwidth: 2048
+      shared_bandwidth: 2048
+
+  - !Container
+    name: OnChip
+
+  - !Component
+    name: L2
+    class: smartbuffer_SRAM
+    attributes:
+      depth: 131072
+      width: 256
+      datawidth: 8
+      n_banks: 32
+    constraints:
+      dataspace: {keep: [Inputs, Weights, Outputs]}
+
+  - !Container
+    name: Leaves
+    spatial: {meshX: 32}
+    constraints:
+       spatial:
+          factors_only: [C=1,P=1,M=32]
+
+  - !Component
+    name: L1
+    class: smartbuffer_SRAM
+    attributes:
+      depth: 16384
+      width: 64
+      datawidth: 8
+    constraints:
+      dataspace: {keep: [Inputs, Weights, Outputs]}
+
+  - !Container
+    name: PEArray
+    spatial: {meshX: 40, meshY: 32}
+    constraints:
+       spatial:
+          factors_only: [C=32, P=32, M=1]
+
+  - !Component
+    name: RF
+    class: smartbuffer_RF
+    attributes:
+      depth: 64
+      width: 8
+      datawidth: 8
+    constraints:
+      dataspace: {keep: [Inputs, Outputs, Weights]}
+
+  - !Component
+    name: MAC
+    class: intmac
+    attributes:
+      multiplier_width: 1
+      adder_width: 1
