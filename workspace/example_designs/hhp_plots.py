@@ -1,20 +1,26 @@
-"""Paper figures from the wrapper's saved results.
+"""Figures from the wrapper's saved results.
 
-    python3 hhp_plots.py [--results results] [--out figures]
+    python3 hhp_plots.py --results results/llama31-8b --out results/llama31-8b/figures
 
-Reads only what run_scripts/run_wrapper_all.sh saves in results/:
+Reads what hhp_wrapper.py saves with --out (e.g. via
+run_scripts/run_model_all_stats.sh):
   <tag>_summary.csv          speedup and energy ratio per design
   <tag>_<design>.json        full result, including energy by component
-Tags are workload names, with _lowbw for the low-bandwidth design group and
-_parity for the BERT parity graph.
+Tags are workload names (llama31_8b, ...); <tag>_fused holds fused-attention
+results, <tag>_lowbw a low-bandwidth design group, <tag>_8k / <tag>_8k_chunked
+the chunked-prefill scenario.
 
-Writes to figures/ (PDF for the paper, PNG for a quick look):
+Writes to --out (PDF and PNG):
+  main_figure[_lowbw]        latency, energy by level, EDP per design
   speedup_heatmap[_lowbw]    workloads x designs, speedup over homogeneous
   energy_heatmap[_lowbw]     workloads x designs, energy relative to homogeneous
+  ttft_heatmap, itl_max_heatmap   serving metrics relative to homogeneous
   speedup_bars[_lowbw]       grouped bars, one group per workload
   energy_breakdown[_lowbw]   energy by memory level, one panel per workload
+  chunked_*, split_*         chunked prefill and bandwidth-split figures (if those
+                             results exist)
   summary[_lowbw].csv        the numbers behind the figures (table view)
-and prints the parity comparison.
+Figures whose results are absent are skipped.
 
 Colours: categorical slots in fixed order, one per design and the same design
 always the same colour (low-bandwidth variants share their design's colour).
@@ -28,13 +34,6 @@ import json
 import math
 import os
 import sys
-
-# Hold switch: while logs/HOLD_WRAPPER exists, do nothing (Timeloop results
-# still incomplete). Remove it to run: rm logs/HOLD_WRAPPER
-# For test plots on other data: HHP_IGNORE_HOLD=1 python3 hhp_plots.py --results results_test --out figures_test
-if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                               "logs", "HOLD_WRAPPER")) and not os.environ.get("HHP_IGNORE_HOLD"):
-    sys.exit("plots skipped: logs/HOLD_WRAPPER exists")
 
 try:
     import matplotlib
@@ -663,24 +662,21 @@ def split_figures(tables, out):
 # cross-depth, PIM) with a gap between groups. Short labels under every bar.
 # Missing designs (e.g. PIM before it is run) leave an empty slot so every
 # group has the same spacing.
-# 1 Dec (user): two homogeneous baselines, UP (M x C x P, prefill-optimised;
-# the normalisation baseline) and UD (M x M x C, decode-optimised). A design
-# without results leaves an empty slot.
+# Two homogeneous baselines: M x C x P (the normalisation baseline) and
+# M x M x C (weight-parallel). A design without results leaves an empty slot.
 MAIN_DESIGNS = ["homogeneous", "homogeneous_mmc", "cross-node", "intra-node", "cross-depth",
-                "cross-depth_pim", "cross-depth_pims"]
+                "cross-depth_pim"]
 MAIN_SHORT = {"homogeneous": "HM", "homogeneous_mmc": "HW", "cross-node": "CN",
               "intra-node": "IN", "cross-depth": "CD", "cross-depth_pim": "PIM",
               "cross-depth_pims": "PIMS"}
-# 5 Dec (user): extra space before the PIMS bar (~0.75 character of the 4.4 pt
-# code labels at fig1's scale) so "PIMS" does not run into "PIM".
-PIMS_PAD = 0.0       # 5 Dec (user): PIMS bar at normal spacing next to PIM
-PIMS_LABEL_OFF = 0.10  # its "PIMS" code is shifted right instead, so it clears "PIM"
-MAIN_GAP = 0.30      # 8 Dec (user): 0.25 a little tight; was 0.35 (0.20 made PIMS look like the next group)
-MAIN_CODE_FS = 4.3   # 8 Dec: bar-code font (was 4.0; 4.6 collided at gap 0.30)
-MAIN_BAR_FRAC = 0.78 # 8 Dec: bar width as a fraction of its slot (was 0.70)
-MAIN_CAP = 1.5       # 10 Dec (user): latency/EDP soft cap (as uploaded)
-MAIN_NAME_FS, MAIN_AXIS_FS, MAIN_TICK_FS = 6.5, 7.0, 6.5   # 8 Dec (user): only the config codes grow
-# 1 Dec (user): legend names follow the taxonomy (attachment + class).
+PIMS_PAD = 0.0       # extra space before a PIMS bar, if one is added to MAIN_DESIGNS
+PIMS_LABEL_OFF = 0.10  # its "PIMS" code is shifted right so it clears "PIM"
+MAIN_GAP = 0.30      # gap between workload groups
+MAIN_CODE_FS = 4.3   # bar-code font size
+MAIN_BAR_FRAC = 0.78 # bar width as a fraction of its slot
+MAIN_CAP = 1.5       # latency/EDP soft cap; taller bars print their value above the frame
+MAIN_NAME_FS, MAIN_AXIS_FS, MAIN_TICK_FS = 6.5, 7.0, 6.5
+# Legend names follow the taxonomy (attachment + class).
 MAIN_LONG = {"homogeneous": "leaf-only, homogeneous",
              "homogeneous_mmc": "leaf-only, homogeneous (weight-parallel)",
              "cross-node": "leaf-only, cross-node",
@@ -698,8 +694,7 @@ def main_figure(results, tables, suffix, out, name, label):
     wls = [w for w in WORKLOADS if (w + suffix) in tables]
     if not wls:
         return
-    # 2 Dec (user): PIM is fixed to the Duplex spec and is not part of the
-    # resource-partitioning studies, so the low-BW figure has no PIM slot.
+    # PIM is not part of the low-bandwidth design group, so that figure has no PIM slot.
     MAIN_DESIGNS = [d for d in globals()["MAIN_DESIGNS"]
                     if not (suffix == "_lowbw" and d.startswith("cross-depth_pim"))]
     pad = PIMS_PAD if "cross-depth_pims" in MAIN_DESIGNS else 0.0
@@ -715,7 +710,6 @@ def main_figure(results, tables, suffix, out, name, label):
     bw, gap, BAR_FRAC = 0.24, MAIN_GAP, MAIN_BAR_FRAC
     LEG_FS = 6   # one font size for both legend lines
     step = len(MAIN_DESIGNS) * bw + gap + pad
-    # 10 Dec (user): shorter latency/EDP rows with the cap, as uploaded (was 4.6 in, 1:1.35:1)
     fig, (a, b, c) = plt.subplots(3, 1, figsize=(8.4, 4.25), sharex=True,
                                   gridspec_kw={"height_ratios": [0.88, 1.35, 0.88], "hspace": 0.10})
     ticks, ticklabels, used, units_seen = [], [], set(), set()
@@ -724,7 +718,7 @@ def main_figure(results, tables, suffix, out, name, label):
         rows = tables[w + suffix]
         homog = rows.get(dn("homogeneous"))
         x0 = k * step
-        missing = []   # 8 Dec (user): slots without results get an "N/A" mark, not a blank
+        missing = []   # slots without results get an "N/A" mark, not a blank
         for j, d in enumerate(MAIN_DESIGNS):
             x = x0 + j * bw + xoff(d)
             ticks.append(x + (PIMS_LABEL_OFF if d == "cross-depth_pims" else 0.0))
@@ -733,10 +727,10 @@ def main_figure(results, tables, suffix, out, name, label):
             if not r:
                 missing.append(x)
                 continue
-            # 1 Dec (user): row (a) is latency (= 1 / speedup), so all three rows read
+            # Row (a) is latency (= 1 / speedup), so all three rows read
             # "lower is better" and (c) = (a) x (b).
-            # 10 Dec (user): latency/EDP rows soft-capped at MAIN_CAP (as uploaded): taller
-            # bars run to the top edge (cap x 1.12), value printed just above the frame
+            # Latency/EDP rows are soft-capped at MAIN_CAP: taller bars run to the
+            # top edge (cap x 1.12), value printed just above the frame.
             for ax_, v_ in ((a, 1.0 / r["speedup"]), (c, r["energy_ratio"] / r["speedup"])):
                 top = MAIN_CAP * 1.12
                 ax_.bar(x, min(v_, top), bw * BAR_FRAC, color=MAIN_BAR, zorder=2)
@@ -773,13 +767,12 @@ def main_figure(results, tables, suffix, out, name, label):
         ax.yaxis.grid(True, zorder=0)
         ax.axhline(1.0, color=INK2, linewidth=0.6, linestyle="--", zorder=3)
     b.set_ylim(0, max(ymax_b, 1.0) * 1.08)
-    a.set_ylim(0, MAIN_CAP * 1.12)   # 10 Dec (user): soft cap, as uploaded
+    a.set_ylim(0, MAIN_CAP * 1.12)   # soft cap
     c.set_ylim(0, MAIN_CAP * 1.12)
     # bar codes under EVERY row: horizontal, first letter at the left edge of each bar
     c.set_xticks([])
     for ax in (a, b, c):
         for x, lab in zip(ticks, ticklabels):
-            # 3 Dec: centred under the bar; left-aligned codes collided with 6 bars/group
             ax.text(x, -0.025, lab, transform=ax.get_xaxis_transform(),
                     ha="center", va="top", fontsize=MAIN_CODE_FS, color=INK2)
     c.set_xlim(-bw, (len(wls) - 1) * step + len(MAIN_DESIGNS) * bw + pad)
@@ -830,11 +823,11 @@ def main():
     args = ap.parse_args()
     tables = load_summaries(args.results)
     if not tables:
-        sys.exit(f"no *_summary.csv in {args.results}/; run run_scripts/run_wrapper_all.sh first")
+        sys.exit(f"no *_summary.csv in {args.results}/; run hhp_wrapper.py with "
+                 "--baseline and --out first (e.g. run_scripts/run_model_all_stats.sh)")
     os.makedirs(args.out, exist_ok=True)
     style()
-    # 2 Dec (user): the low-bandwidth study is Llama-8B, DeepSeek-V3, Mamba only;
-    # BERT's low-BW results stay in results/ but are not plotted.
+    # BERT low-bandwidth results, if present, are not plotted.
     tables.pop("bert_large_lowbw", None)
 
     for suffix, label in (("", "default bandwidth"), ("_lowbw", "low bandwidth")):
@@ -860,9 +853,8 @@ def main():
         write_table(rows, args.out, f"summary{tail}")
         main_figure(args.results, tables, suffix, args.out, f"main_figure{tail}", label)
 
-    # All results are with on-chip attention intermediates (decided 26 Nov), so
-    # the fused-vs-unfused figures (fused_figure, chunked_fusion_figure) are not
-    # drawn; they still work if <g>_fused / <g>_8k_unfused results are made.
+    # The fused-vs-unfused figures (fused_figure, chunked_fusion_figure) are not
+    # drawn by default; they work if <tag>_fused / <tag>_8k_unfused results exist.
     split_figures(tables, args.out)
     chunked_figures(args.results, tables, args.out)
 
