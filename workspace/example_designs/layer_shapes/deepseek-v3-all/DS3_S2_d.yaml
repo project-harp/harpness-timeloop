@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode, shared expert down projection: 2048 -> 7168,
+# P = batch (1).
+problem:
+  <<<: *problem_base
+  instance: {C: 2048, M: 7168, P: 1}

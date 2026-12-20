@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# Mistral-7B decode, softmax over the 4096-key window, element-wise as a
+# reduction-free matrix op: C = 1, M = 4096, P = 32 heads. Input reads
+# undercounted; exp/divide costed as MACs.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 4096, P: 32}

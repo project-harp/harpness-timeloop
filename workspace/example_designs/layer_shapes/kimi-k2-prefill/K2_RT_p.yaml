@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Kimi K2 prefill, MoE router: scores for 384 experts per token,
+# 3000 tokens x 7168 -> 384. Top-8 selection is not modelled.
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 384, P: 3000}

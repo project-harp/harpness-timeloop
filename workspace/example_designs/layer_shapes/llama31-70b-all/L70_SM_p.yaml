@@ -1,0 +1,8 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-70B prefill, softmax, element-wise as a reduction-free matrix op:
+# C = 1, M = keys (3000), P = heads x queries (64 x 3000); ops = P x M.
+# Input reads are undercounted (P instead of P x M), so memory energy is a
+# lower bound. exp/divide costed as MACs.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 3000, P: 192000}

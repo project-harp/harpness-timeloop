@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode, dense FFN SiLU(gate) * up, element-wise as a
+# reduction-free matrix op: C = 1, M = 18432, P = 1 token.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 18432, P: 1}

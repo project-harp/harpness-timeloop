@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Mistral-7B decode, FFN gate or up projection (SwiGLU): 4096 -> 14336
+problem:
+  <<<: *problem_base
+  instance: {C: 4096, M: 14336, P: 1}

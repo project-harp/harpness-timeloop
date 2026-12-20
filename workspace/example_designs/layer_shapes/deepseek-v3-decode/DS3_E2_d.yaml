@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode, one routed expert's down projection: 2048 -> 7168,
+# P = tokens per expert (1 at batch 1).
+problem:
+  <<<: *problem_base
+  instance: {C: 2048, M: 7168, P: 1}

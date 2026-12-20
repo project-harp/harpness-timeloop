@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Gemma-2-9B prefill, AttnV in a global layer (full 7680-token prompt):
+# G = 8 KV groups, 2 query heads folded into P.
+problem:
+  <<<: *problem_base
+  instance: {C: 7680, M: 256, P: 15360, G: 8}

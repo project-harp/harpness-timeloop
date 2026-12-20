@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 prefill, RoPE on the decoupled parts only: 128 query heads x
+# 64 plus the shared 64-wide key = 8256 per token. Element-wise as a
+# reduction-free matrix op; one MAC per element.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 8256, P: 3000}

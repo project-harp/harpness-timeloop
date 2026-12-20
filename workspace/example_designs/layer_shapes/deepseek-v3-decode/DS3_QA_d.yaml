@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode, Q down-projection: 1 token x 7168 -> 1536
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 1536, P: 1}

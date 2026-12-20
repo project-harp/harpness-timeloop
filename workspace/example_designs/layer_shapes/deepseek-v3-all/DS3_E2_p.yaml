@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 prefill, one routed expert's down projection: 2048 -> 7168,
+# 94 tokens per expert.
+problem:
+  <<<: *problem_base
+  instance: {C: 2048, M: 7168, P: 94}

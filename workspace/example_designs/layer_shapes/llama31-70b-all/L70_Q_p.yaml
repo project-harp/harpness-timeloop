@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-70B prefill, Q projection: 3000 tokens x 8192 -> 8192
+problem:
+  <<<: *problem_base
+  instance: {C: 8192, M: 8192, P: 3000}

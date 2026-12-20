@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B decode, y * SiLU(z), element-wise over 5120, as a
+# reduction-free matrix op. SiLU costed as MACs.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 5120, P: 1}

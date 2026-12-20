@@ -1,0 +1,59 @@
+# Mamba-2 2.7B serving, heterogeneous designs (inter-cascade partitioning):
+# prefill of a new request on the high unit and decode of an in-flight
+# request on the low unit, as two concurrent graphs on disjoint units.
+#
+# The templates are identical to mamba2_2p7b_serve_serial.yaml; only
+# `graphs` differs. Keep the two files in sync. Use with designs_genai.yaml.
+#
+# stats names are the layer-shape file names in
+# layer_shapes/mamba2-2.7b-prefill (MB2_*_p, high units), mamba2-2.7b-decode
+# (MB2_*_d, low units) and mamba2-2.7b-all (both, homogeneous unit).
+#
+# No attention, no KV cache, no FFN: every layer is a Mamba-2 block.
+# Prefill uses the chunked SSD algorithm (chunk 256, prompt padded to 3072
+# = 12 chunks): IN (input projection), CONV (depthwise, kernel 4), CB
+# (C.B^T within each chunk), MASK (decay mask), YD (intra-chunk output),
+# ST (chunk states), SCAN (carry states across chunks), YO (state to
+# output), GATE (y * SiLU(z)), OUT (output projection).
+# Decode is recurrent: IN, CONV, SU (state update; state written), SY
+# (read-out; state read), GATE, OUT. The state is 80 heads x 128 x 64 per
+# layer, fixed in size, so decode cost does not grow with context.
+#
+# Shapes: d = 2560, 64 layers, inner width 5120, head dim 64 (80 heads),
+# state size 128, 1 group, conv kernel 4. Prompt 3000 tokens; 500 decode
+# steps, batch 1. Specs from memory; check the model config. RMSNorms,
+# residual adds and the dt/A discretisation details are ignored.
+
+layers:
+  prefill:
+    ops:
+      - {name: IN,   deps: [],          unit: high, stats: MB2_IN_p}
+      - {name: CONV, deps: [IN],        unit: high, stats: MB2_CONV_p}
+      - {name: CB,   deps: [CONV],      unit: high, stats: MB2_CB_p}
+      - {name: MASK, deps: [CB],        unit: high, stats: MB2_MASK_p}
+      - {name: YD,   deps: [MASK],      unit: high, stats: MB2_YD_p}
+      - {name: ST,   deps: [CONV],      unit: high, stats: MB2_ST_p}
+      - {name: SCAN, deps: [ST],        unit: high, stats: MB2_SCAN_p}
+      - {name: YO,   deps: [SCAN],      unit: high, stats: MB2_YO_p}
+      - {name: GATE, deps: [YD, YO],    unit: high, stats: MB2_GATE_p}
+      - {name: OUT,  deps: [GATE],      unit: high, stats: MB2_OUT_p}
+
+  decode:
+    ops:
+      - {name: IN,   deps: [],          unit: low, stats: MB2_IN_d}
+      - {name: CONV, deps: [IN],        unit: low, stats: MB2_CONV_d}
+      - {name: SU,   deps: [CONV],      unit: low, stats: MB2_SU_d}
+      - {name: SY,   deps: [SU],        unit: low, stats: MB2_SY_d}
+      - {name: GATE, deps: [SY],        unit: low, stats: MB2_GATE_d}
+      - {name: OUT,  deps: [GATE],      unit: low, stats: MB2_OUT_d}
+
+graphs:
+  - name: prefill                 # new request, on high
+    pattern: [prefill]
+    repeat: 64                    # 64 layers
+    tag: prefill                  # TTFT = end of this
+  - name: decode                  # in-flight request, on low, concurrently
+    pattern: [decode]
+    repeat: 64000                 # 64 layers x 1000 generated tokens
+    tag: decode
+    step: 64                      # one token per 64 layers

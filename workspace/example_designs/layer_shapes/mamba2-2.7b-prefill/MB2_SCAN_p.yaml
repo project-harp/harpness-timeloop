@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B prefill, SSD inter-chunk recurrence: carry each head's
+# 128 x 64 state across the 12 chunks with decay. Element-wise over
+# 128 x 64 x 80 heads x 12 chunks, as a reduction-free matrix op.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 128, P: 61440}

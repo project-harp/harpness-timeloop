@@ -1,0 +1,115 @@
+# Kimi K2 serving, heterogeneous designs (inter-cascade partitioning):
+# prefill of a new request on the high unit and decode of an in-flight
+# request on the low unit, as two concurrent graphs on disjoint units.
+#
+# The templates are identical to kimi_k2_serve_serial.yaml; only `graphs`
+# differs. Keep the two files in sync. Use with designs_genai.yaml.
+#
+# stats names are the layer-shape file names in layer_shapes/kimi-k2-prefill
+# (K2_*_p, high units), kimi-k2-decode (K2_*_d, low units) and kimi-k2-all
+# (both, homogeneous unit).
+#
+# Shapes identical to DeepSeek-V3's (QA, KVA, dense F1/ACT/F2, shared expert
+# S1/SACT/S2, and in decode the routed experts E1/EACT/E2) point at the DS3_
+# results instead of separate K2_ runs.
+#
+# Same structure as DeepSeek-V3 (see deepseek_v3_serve_concurrent.yaml for
+# the op letters): MLA with Q compression, prefill non-absorbed, decode
+# absorbed; dense FFN in the first layer, MoE in the other 60 with separate
+# routed (E*) and shared (S*) expert ops.
+#
+# Shapes: d = 7168, 61 layers, 64 heads, Q latent 1536, KV latent 512,
+# RoPE dim 64, head dim 128, expert width 2048, dense FFN 18432, 384 routed
+# experts (8 active), 1 shared. Prompt 3000 tokens (~63 per routed expert,
+# count 384); decode context 3500, 500 steps, batch 1 (8 routed experts,
+# 1 token each). Routing assumed even. Specs from memory; check the model
+# card. Layer norms, residual adds, top-k selection and KV-cache writes are
+# ignored.
+
+layers:
+  dense_pre:
+    ops:
+      - {name: QA,    deps: [],            unit: high, stats: DS3_QA_p}
+      - {name: QB,    deps: [QA],          unit: high, stats: K2_QB_p}
+      - {name: KVA,   deps: [],            unit: high, stats: DS3_KVA_p}
+      - {name: rope,  deps: [QB, KVA],     unit: high, stats: K2_ROPE_p}
+      - {name: KVB,   deps: [KVA],         unit: high, stats: K2_KVB_p}
+      - {name: QK,    deps: [rope, KVB],   unit: high, stats: K2_L_p}
+      - {name: smax,  deps: [QK],          unit: high, stats: K2_SM_p}
+      - {name: AttnV, deps: [smax, KVB],   unit: high, stats: K2_A_p}
+      - {name: Zo,    deps: [AttnV],       unit: high, stats: K2_D_p}
+      - {name: FC1a,  deps: [Zo],          unit: high, stats: DS3_F1_p}   # gate
+      - {name: FC1b,  deps: [Zo],          unit: high, stats: DS3_F1_p}   # up
+      - {name: act,   deps: [FC1a, FC1b],  unit: high, stats: DS3_ACT_p}
+      - {name: FC2,   deps: [act],         unit: high, stats: DS3_F2_p}
+
+  moe_pre:
+    ops:
+      - {name: QA,    deps: [],            unit: high, stats: DS3_QA_p}
+      - {name: QB,    deps: [QA],          unit: high, stats: K2_QB_p}
+      - {name: KVA,   deps: [],            unit: high, stats: DS3_KVA_p}
+      - {name: rope,  deps: [QB, KVA],     unit: high, stats: K2_ROPE_p}
+      - {name: KVB,   deps: [KVA],         unit: high, stats: K2_KVB_p}
+      - {name: QK,    deps: [rope, KVB],   unit: high, stats: K2_L_p}
+      - {name: smax,  deps: [QK],          unit: high, stats: K2_SM_p}
+      - {name: AttnV, deps: [smax, KVB],   unit: high, stats: K2_A_p}
+      - {name: Zo,    deps: [AttnV],       unit: high, stats: K2_D_p}
+      - {name: router, deps: [Zo],         unit: high, stats: K2_RT_p}
+      - {name: E1a,   deps: [router],      unit: high, stats: K2_E1_p,   count: 384}
+      - {name: E1b,   deps: [router],      unit: high, stats: K2_E1_p,   count: 384}
+      - {name: eact,  deps: [E1a, E1b],    unit: high, stats: K2_EACT_p, count: 384}
+      - {name: E2,    deps: [eact],        unit: high, stats: K2_E2_p,   count: 384}
+      - {name: S1a,   deps: [Zo],          unit: high, stats: DS3_S1_p}
+      - {name: S1b,   deps: [Zo],          unit: high, stats: DS3_S1_p}
+      - {name: sact,  deps: [S1a, S1b],    unit: high, stats: DS3_SACT_p}
+      - {name: S2,    deps: [sact],        unit: high, stats: DS3_S2_p}
+
+  dense_dec:
+    ops:
+      - {name: QA,    deps: [],            unit: low, stats: DS3_QA_d}
+      - {name: QB,    deps: [QA],          unit: low, stats: K2_QB_d}
+      - {name: KVA,   deps: [],            unit: low, stats: DS3_KVA_d}
+      - {name: rope,  deps: [QB, KVA],     unit: low, stats: K2_ROPE_d}
+      - {name: ABS,   deps: [QB],          unit: low, stats: K2_ABS_d}
+      - {name: QK,    deps: [ABS, rope],   unit: low, stats: K2_L_d}
+      - {name: smax,  deps: [QK],          unit: low, stats: K2_SM_d}
+      - {name: AttnV, deps: [smax, KVA],   unit: low, stats: K2_A_d}
+      - {name: VUP,   deps: [AttnV],       unit: low, stats: K2_VUP_d}
+      - {name: Zo,    deps: [VUP],         unit: low, stats: K2_D_d}
+      - {name: FC1a,  deps: [Zo],          unit: low, stats: DS3_F1_d}
+      - {name: FC1b,  deps: [Zo],          unit: low, stats: DS3_F1_d}
+      - {name: act,   deps: [FC1a, FC1b],  unit: low, stats: DS3_ACT_d}
+      - {name: FC2,   deps: [act],         unit: low, stats: DS3_F2_d}
+
+  moe_dec:
+    ops:
+      - {name: QA,    deps: [],            unit: low, stats: DS3_QA_d}
+      - {name: QB,    deps: [QA],          unit: low, stats: K2_QB_d}
+      - {name: KVA,   deps: [],            unit: low, stats: DS3_KVA_d}
+      - {name: rope,  deps: [QB, KVA],     unit: low, stats: K2_ROPE_d}
+      - {name: ABS,   deps: [QB],          unit: low, stats: K2_ABS_d}
+      - {name: QK,    deps: [ABS, rope],   unit: low, stats: K2_L_d}
+      - {name: smax,  deps: [QK],          unit: low, stats: K2_SM_d}
+      - {name: AttnV, deps: [smax, KVA],   unit: low, stats: K2_A_d}
+      - {name: VUP,   deps: [AttnV],       unit: low, stats: K2_VUP_d}
+      - {name: Zo,    deps: [VUP],         unit: low, stats: K2_D_d}
+      - {name: router, deps: [Zo],         unit: low, stats: K2_RT_d}
+      - {name: E1a,   deps: [router],      unit: low, stats: DS3_E1_d,   count: 8}
+      - {name: E1b,   deps: [router],      unit: low, stats: DS3_E1_d,   count: 8}
+      - {name: eact,  deps: [E1a, E1b],    unit: low, stats: DS3_EACT_d, count: 8}
+      - {name: E2,    deps: [eact],        unit: low, stats: DS3_E2_d,   count: 8}
+      - {name: S1a,   deps: [Zo],          unit: low, stats: DS3_S1_d}
+      - {name: S1b,   deps: [Zo],          unit: low, stats: DS3_S1_d}
+      - {name: sact,  deps: [S1a, S1b],    unit: low, stats: DS3_SACT_d}
+      - {name: S2,    deps: [sact],        unit: low, stats: DS3_S2_d}
+
+graphs:
+  - name: prefill                 # new request, on high
+    segments:
+      - {pattern: [dense_pre], repeat: 1,  tag: prefill}
+      - {pattern: [moe_pre],   repeat: 60, tag: prefill}   # TTFT = end of this
+  - name: decode                  # in-flight request, on low, concurrently
+    # 1000 tokens, each 1 dense + 60 MoE layers in model order (per-token
+    # order matters for the token times; totals are the same either way).
+    segments:
+      - {pattern: [dense_dec, "moe_dec*60"], repeat: 1000, tag: decode, step: 1}

@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 prefill, one routed expert's gate or up projection (SwiGLU):
+# 7168 -> 2048. Tokens per expert = 3000 x 8 active / 256 experts ~ 94,
+# assuming routing spreads tokens evenly. Run once per expert (count 256).
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 2048, P: 94}

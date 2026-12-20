@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode, dense FFN (first 3 layers) gate or up projection
+# (SwiGLU): 1 token x 7168 -> 18432
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 18432, P: 1}

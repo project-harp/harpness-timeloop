@@ -1,0 +1,77 @@
+architecture:
+  version: 0.4
+  nodes:
+  - !Container 
+    name: System
+    attributes:
+      technology: "45nm"
+      datawidth: 8
+
+  - !Component
+    name: DRAM
+    class: DRAM
+    attributes:
+      type: "LPDDR4"
+      width: 8
+      depth: 1048576000
+      datawidth: 8
+      read_bandwidth: 512
+      write_bandwidth: 512
+      rw_bandwidth: 512
+      shared_bandwidth: 512
+
+  - !Container 
+    name: OnChip
+
+  - !Component 
+    name: L2
+    class: smartbuffer_SRAM
+    attributes:
+      depth: 26214
+      width: 256
+      datawidth: 8
+      n_banks: 32
+    constraints:
+      dataspace: {keep: [Inputs, Weights, Outputs]}
+
+  - !Container 
+    name: Leaves
+    spatial: {meshX: 32}
+    constraints:
+      spatial:
+        factors_only: [M=32, P=1, C=1, G=1]
+
+  - !Component 
+    name: L1
+    class: smartbuffer_SRAM
+    attributes:
+      depth: 8192
+      width: 64
+      datawidth: 8
+    constraints:
+      dataspace: {keep: [Inputs, Weights, Outputs]}
+
+  - !Container 
+    name: PEArray
+    spatial: {meshX: 16, meshY: 16}
+    constraints:
+      spatial:
+        factors_only: [M<=16, P=1, C=16, G<=16]
+
+  - !Component
+    name: RF 
+    class: smartbuffer_RF
+    attributes:
+      depth: 64
+      width: 8
+      datawidth: 8
+    constraints:
+      dataspace: {keep: [Inputs, Outputs, Weights]}
+
+  - !Component 
+    name: MAC 
+    class: intmac
+    attributes:
+      multiplier_width: 1
+      adder_width: 1
+

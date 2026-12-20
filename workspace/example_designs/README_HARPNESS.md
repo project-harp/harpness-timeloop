@@ -1,0 +1,90 @@
+# Harpness
+
+Harpness models heterogeneous and hierarchical processors (HHPs) for LLMs by composing
+**unmodified** Timeloop and Accelergy runs. Each operation of a model is mapped by the
+Timeloop mapper on the sub-accelerator that executes it; Harpness then schedules the
+operations of a whole model (dependencies, overlap of concurrent graphs such as prefill and
+decode, attention fusion) and reports latency, energy by unit and memory level, and serving
+metrics (TTFT, inter-token latency).
+
+Paper: *Characterizing the Design Space of Heterogeneous and Hierarchical Processors for LLMs*,
+Raveesh Garg, Michael Pellauer, Tushar Krishna (arXiv link: TBD).
+
+## Quick start
+
+Everything runs inside the Timeloop/Accelergy Docker image. `docker-compose.yaml` pins the
+exact image Harpness was tested on (by digest), so changes to the upstream `latest` tags do
+not affect it. From the repository root:
+
+```
+docker compose up -d                       # Apple silicon / arm64
+# x86 (Intel, AMD):
+# HARPNESS_IMAGE=timeloopaccelergy/timeloop-accelergy-pytorch@sha256:4cf9fa1b52a90eee67c6585872fc47e90e83c2ca8e067244e4d1f4ca84e8dce8 docker compose up -d
+docker compose exec tutorial bash
+```
+
+Then, inside the container:
+
+```
+cd /home/workspace/example_designs
+bash example_hhp_script.sh        # one data point: BERT-large, homogeneous vs cross-node
+```
+
+A full decoder workload takes two stages:
+
+```
+# 1. Timeloop runs: prefill shapes on high-reuse units, decode shapes on low-reuse units,
+#    all shapes on the homogeneous unit
+bash run_scripts/run_genai_high.sh llama31-8b
+bash run_scripts/run_genai_low.sh llama31-8b
+bash run_scripts/run_genai_homogeneous.sh llama31-8b
+
+# 2. Compose the runs into model-level results
+python3 hhp_wrapper.py hhp_graphs/designs_genai.yaml --all \
+    --graph hhp_graphs/llama31_8b_serve_concurrent.yaml \
+    --baseline-graph hhp_graphs/llama31_8b_serve_serial.yaml \
+    --baseline homogeneous --workload llama31_8b --out results --fused
+```
+
+The wrapper prints a speedup and energy table and writes `results/<workload>_summary.csv`
+plus per-design JSON files (energy by component, serving metrics, per-op cycles).
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `hhp_units_encoder/`, `hhp_units_genai/` | One folder per sub-accelerator unit (`arch.yaml`: memories, array, bandwidth share, spatial mapping constraints). Timeloop results land in `<unit>/outputs/<shape>/`. |
+| `layer_shapes/<model>-{prefill,decode,all}/` | Timeloop problem files, one per operation shape. |
+| `hhp_graphs/designs_*.yaml` | Configurations: which units form each design (e.g. `cross-depth: {high: ..., low: ...}`). |
+| `hhp_graphs/<model>_serve_*.yaml` | Workload graphs: layers of operations with dependencies and unit assignment, composed into a model. |
+| `hhp_wrapper.py` | The composition step (never runs Timeloop itself). |
+| `run_hhp_designs_*.py`, `run_scripts/` | Run the Timeloop mapper for a set of shapes on a set of units. |
+
+See `hhp_graphs/README.md` for the graph format (ops, `deps`, `count`, `segments`, `tag`, `step`).
+
+## Defining a configuration
+
+A configuration is a set of units in `designs_*.yaml`. A unit is a Timeloop architecture:
+
+- **Position in the hierarchy:** where the PE array sits (below L1 for leaf-only units, below
+  L2/LLB for hierarchical cross-depth units, behind DRAM for PIM).
+- **Resources:** array size (PEs), buffer sizes, and the unit's share of DRAM bandwidth.
+- **Spatial mapping constraints:** which problem dimensions are spread across the array
+  (exact pins keep the mapper from settling on partially filled arrays).
+
+To change the bandwidth split, PE split or buffer split, copy the units of a design, change
+the bandwidth, array or buffer attributes in their `arch.yaml`, and add a new design entry
+pointing to the copies. Homogeneous baselines use one unit for everything
+(`unit_map: {low: high}`, `monolithic: true`).
+
+## Modeling assumptions
+
+- DRAM bandwidth is statically partitioned between units; each unit's `arch.yaml` holds its share.
+- DRAM is an aggregate bandwidth limit (no bank-level timing or refresh).
+- Energy is the dynamic energy reported by Timeloop and Accelergy.
+- `--fused` removes the DRAM round-trips of attention intermediates (scores, softmax).
+- Hand-off between units is free; layers do not overlap; placement is fixed per op in the graph.
+
+## Citation and questions
+
+Please cite the paper above if you use Harpness. For questions or problems, open a GitHub issue.

@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# TEST ONLY (28 Nov): tiny prefill-like shape to check that non-square arrays
+# with exact limits map (C and P both span the array sides). Not a workload.
+problem:
+  <<<: *problem_base
+  instance: {C: 64, M: 64, P: 80}

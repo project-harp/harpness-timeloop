@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Kimi K2 decode, RoPE on the decoupled parts: 64 x 64 query + 64 key
+# = 4160. Element-wise as a reduction-free matrix op.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 4160, P: 1}

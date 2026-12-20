@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 prefill, MoE router: scores for 256 experts per token,
+# 3000 tokens x 7168 -> 256. Top-8 selection is not modelled.
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 256, P: 3000}

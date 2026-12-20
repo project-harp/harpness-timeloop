@@ -1,0 +1,8 @@
+{{include_text('../problem_base.yaml')}}
+# Gemma-2-9B prefill, softmax in a local layer, element-wise as a
+# reduction-free matrix op: C = 1, M = window keys (4096),
+# P = heads x queries (16 x 7680). Input reads undercounted; exp/divide
+# (and logit soft-capping) costed as MACs.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 4096, P: 122880}

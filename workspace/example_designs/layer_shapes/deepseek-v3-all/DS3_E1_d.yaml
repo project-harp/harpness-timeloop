@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode, one routed expert's gate or up projection (SwiGLU):
+# 7168 -> 2048. Tokens per expert at batch B ~ B x 8 / 256; at batch 1, one
+# token on each of 8 experts (count 8). Change P for a batch sweep.
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 2048, P: 1}

@@ -1,0 +1,8 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B prefill, SSD decay mask applied to the scores, per head:
+# element-wise over 256 x 256 per chunk, x 80 heads x 12 chunks, as a
+# reduction-free matrix op (C = 1, M = 256, P = 256 x 80 x 12). Input reads
+# undercounted; exp costed as MACs.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 256, P: 245760}

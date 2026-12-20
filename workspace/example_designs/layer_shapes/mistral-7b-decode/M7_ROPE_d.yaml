@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Mistral-7B decode, RoPE on Q and K, element-wise as a reduction-free
+# matrix op: C = 1, M = (32 + 8 heads) x 128, P = 1 token.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 5120, P: 1}

@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# Gemma-2-9B decode, softmax in a global layer, element-wise as a
+# reduction-free matrix op: C = 1, M = 8180 keys, P = 16 heads.
+# Input reads undercounted; exp/divide and soft-capping costed as MACs.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 8180, P: 16}

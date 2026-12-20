@@ -1,0 +1,39 @@
+# Decoder (gen-AI) designs, shared by every decoder workload. Run with, e.g.:
+#   python3 hhp_wrapper.py hhp_graphs/designs_genai.yaml --all \
+#       --graph hhp_graphs/llama31_8b_serve_concurrent.yaml \
+#       --baseline-graph hhp_graphs/llama31_8b_serve_serial.yaml \
+#       --baseline homogeneous --out results --fused
+#
+# Outputs are flat in each unit folder (<unit>/outputs/<problem name>). High-reuse units
+# run <model>-prefill shapes, low-reuse units <model>-decode, homogeneous units <model>-all.
+root: ../hhp_units_genai
+outputs: outputs
+designs:
+  # Leaf-only homogeneous (HM): M x C x P array, prefill and decode run serially.
+  homogeneous:
+    units: {high: leaf_homogeneous}
+    unit_map: {low: high}
+    monolithic: true
+  # Leaf-only homogeneous, weight-parallel (HW): M x M x C array.
+  homogeneous_mmc:
+    units: {high: leaf_homogeneous_mmc}
+    unit_map: {low: high}
+    monolithic: true
+  # Leaf-only cross-node (CN) and intra-node (IN) heterogeneous.
+  cross-node:
+    units: {high: leaf_cross-node_high, low: leaf_cross-node_low}
+  intra-node:
+    units: {high: leaf_intra-node_high, low: leaf_intra-node_low}
+  # Hierarchical cross-depth (CD): low-reuse unit next to the LLB.
+  cross-depth:
+    units: {high: hierarchical_cross-depth_high, low: hierarchical_cross-depth_low}
+  # Cross-depth with the low-reuse unit in DRAM (PIM): same array as CD's low unit,
+  # 4x internal DRAM bandwidth; DRAM energy per access scaled to skip off-chip I/O.
+  cross-depth_pim:
+    units: {high: hierarchical_cross-depth_high, low: hierarchical_cross-depth_low_pim}
+    dram_energy_scale: {low: 0.78}
+  # Compound (cross-node prefill units + cross-depth decode unit), PEs 3:1:1.
+  # Use with the *_serve_compound.yaml graphs.
+  compound:
+    units: {high: compound_gemm_high, attn: compound_attn_high,
+            low: hierarchical_cross-depth_low}

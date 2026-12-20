@@ -1,0 +1,36 @@
+# BERT-large encoder: one layer (self-attention + FFN), repeated 24 times.
+# Layer norm and residual adds are ignored for now. Use with
+# designs_encoder.yaml.
+#
+# stats names are the layer-shape file names: projections and FFN in
+# layer_shapes/bert-large-high (run on high units), attention and
+# element-wise ops in bert-large-low (run on low units), all of them in
+# bert-large-all (homogeneous unit). Q, K, V, L, A, D are the original shapes;
+# SM, F1, ACT, F2 were added later.
+#
+# Shapes: 256 tokens, d = 1024, 16 heads, head dim 64, FFN 4096.
+#   Q, K, V : 1024 -> 1024                        (high)
+#   L       : QK^T, all 16 heads in one problem    (low)
+#   SM      : softmax, element-wise                (low)
+#   A       : AttnV, all 16 heads in one problem   (low)
+#   D       : output projection, 1024 -> 1024      (high)
+#   F1, F2  : FFN 1024 -> 4096 -> 1024             (high)
+#   ACT     : GELU, element-wise                   (low)
+# Element-wise ops are reduction-free matrix ops; their exp/GELU is costed as
+# MACs and their input reads are undercounted, so their memory energy is a
+# lower bound. Attention files hold all heads, so count is 1.
+
+graphs:
+  - name: encoder
+    repeat: 24                  # layers
+    ops:
+      - {name: Q,       deps: [],           unit: high, stats: Q}
+      - {name: K,       deps: [],           unit: high, stats: K}
+      - {name: V,       deps: [],           unit: high, stats: V}
+      - {name: QK,      deps: [Q, K],       unit: low,  stats: L}
+      - {name: softmax, deps: [QK],         unit: low,  stats: SM}
+      - {name: AttnV,   deps: [softmax, V], unit: low,  stats: A}
+      - {name: Zo,      deps: [AttnV],      unit: high, stats: D}
+      - {name: FFN1,    deps: [Zo],         unit: high, stats: F1}
+      - {name: GELU,    deps: [FFN1],       unit: low,  stats: ACT}
+      - {name: FFN2,    deps: [GELU],       unit: high, stats: F2}

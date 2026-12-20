@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# Kimi K2 decode (absorbed), QK^T over the cached latent: all 64 heads (P)
+# share one 576-wide key per cached token, over a 3584-token cache. Each
+# cached entry is reused 64x.
+problem:
+  <<<: *problem_base
+  instance: {C: 576, M: 3584, P: 64}

@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Kimi K2 prefill, output (dense) projection: 64 heads x 128 -> 7168
+problem:
+  <<<: *problem_base
+  instance: {C: 8192, M: 7168, P: 3000}

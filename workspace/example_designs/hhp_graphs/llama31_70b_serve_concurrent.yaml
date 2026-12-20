@@ -1,0 +1,61 @@
+# Llama-3.1-70B serving, heterogeneous designs (inter-cascade partitioning):
+# prefill of a new request on the high unit and decode of an in-flight
+# request on the low unit, as two concurrent graphs on disjoint units.
+#
+# The templates are identical to llama31_70b_serve_serial.yaml; only `graphs`
+# differs. Keep the two files in sync. Use with designs_genai.yaml.
+#
+# stats names are the layer-shape file names in layer_shapes/llama31-70b-prefill
+# (L70_*_p, run on high units), llama31-70b-decode (L70_*_d, run on low units)
+# and llama31-70b-all (both, run on the homogeneous unit). The L70_ prefix
+# keeps these outputs apart from the other models' in the same arch folders.
+# Op letters: Q, K, V projections; L = QK^T; SM = softmax; A = AttnV;
+# D = output (dense) projection; F1, ACT, F2 = gated FFN.
+#
+# Shapes: d = 8192, 64 query heads, 8 KV heads, head dim 128, FFN 28672,
+# 80 layers. Prompt 3000 tokens; decode attends over a fixed 3500-token
+# context, batch 1. Attention files hold all heads (G = 8 groups, 8 query
+# heads folded into P), so count is 1. Specs from memory; check the model
+# card. Layer norm, residual adds and KV-cache writes are ignored.
+
+layers:
+  prefill:
+    ops:
+      - {name: Q,     deps: [],            unit: high, stats: L70_Q_p}
+      - {name: K,     deps: [],            unit: high, stats: L70_K_p}
+      - {name: V,     deps: [],            unit: high, stats: L70_K_p}
+      - {name: rope,  deps: [Q, K],        unit: high, stats: L70_ROPE_p}
+      - {name: QK,    deps: [rope],        unit: high, stats: L70_L_p}
+      - {name: smax,  deps: [QK],          unit: high, stats: L70_SM_p}
+      - {name: AttnV, deps: [smax, V],     unit: high, stats: L70_A_p}
+      - {name: Zo,    deps: [AttnV],       unit: high, stats: L70_Q_p}
+      - {name: FC1a,  deps: [Zo],          unit: high, stats: L70_F1_p}   # gate
+      - {name: FC1b,  deps: [Zo],          unit: high, stats: L70_F1_p}   # up
+      - {name: act,   deps: [FC1a, FC1b],  unit: high, stats: L70_ACT_p}
+      - {name: FC2,   deps: [act],         unit: high, stats: L70_F2_p}
+
+  decode:
+    ops:
+      - {name: Q,     deps: [],            unit: low, stats: L70_Q_d}
+      - {name: K,     deps: [],            unit: low, stats: L70_K_d}
+      - {name: V,     deps: [],            unit: low, stats: L70_K_d}
+      - {name: rope,  deps: [Q, K],        unit: low, stats: L70_ROPE_d}
+      - {name: QK,    deps: [rope],        unit: low, stats: L70_L_d}
+      - {name: smax,  deps: [QK],          unit: low, stats: L70_SM_d}
+      - {name: AttnV, deps: [smax, V],     unit: low, stats: L70_A_d}
+      - {name: Zo,    deps: [AttnV],       unit: low, stats: L70_Q_d}
+      - {name: FC1a,  deps: [Zo],          unit: low, stats: L70_F1_d}
+      - {name: FC1b,  deps: [Zo],          unit: low, stats: L70_F1_d}
+      - {name: act,   deps: [FC1a, FC1b],  unit: low, stats: L70_ACT_d}
+      - {name: FC2,   deps: [act],         unit: low, stats: L70_F2_d}
+
+graphs:
+  - name: prefill                 # new request, on high
+    pattern: [prefill]
+    repeat: 80                    # 80 layers
+    tag: prefill                  # TTFT = end of this
+  - name: decode                  # in-flight request, on low, concurrently
+    pattern: [decode]
+    repeat: 80000                 # 80 layers x 1000 generated tokens
+    tag: decode
+    step: 80                      # one token per 80 layers

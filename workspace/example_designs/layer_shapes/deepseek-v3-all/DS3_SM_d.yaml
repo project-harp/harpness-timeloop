@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode, softmax, element-wise as a reduction-free matrix op:
+# C = 1, M = 3584 keys, P = 128 heads. exp/divide costed as MACs.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 3584, P: 128}

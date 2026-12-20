@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Mistral-7B decode, AttnV over the last 4096 values (sliding window):
+# G = 8 KV groups, 4 query heads folded into P.
+problem:
+  <<<: *problem_base
+  instance: {C: 4096, M: 128, P: 4, G: 8}

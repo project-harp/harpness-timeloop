@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 prefill, shared expert gate or up projection: sees every
+# token, 3000 x 7168 -> 2048.
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 2048, P: 3000}

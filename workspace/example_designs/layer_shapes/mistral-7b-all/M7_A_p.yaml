@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Mistral-7B prefill, AttnV over a 4096-token window: G = 8 KV groups,
+# 4 query heads folded into P.
+problem:
+  <<<: *problem_base
+  instance: {C: 4096, M: 128, P: 30720, G: 8}

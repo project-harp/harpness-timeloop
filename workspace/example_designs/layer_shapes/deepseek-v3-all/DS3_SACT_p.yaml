@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 prefill, shared expert SiLU(gate) * up, element-wise as a
+# reduction-free matrix op: C = 1, M = 2048, P = 3000 tokens.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 2048, P: 3000}

@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B prefill, SSD intra-chunk scores C x B^T: within each 256-token
+# chunk, 256 x 128 times 128 x 256. One group, so shared by all 80 heads.
+# Prompt padded to 3072 = 12 chunks (G).
+problem:
+  <<<: *problem_base
+  instance: {C: 128, M: 256, P: 256, G: 12}

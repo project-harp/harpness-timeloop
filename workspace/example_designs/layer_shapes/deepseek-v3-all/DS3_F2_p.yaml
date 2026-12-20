@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 prefill, dense FFN down projection: 18432 -> 7168
+problem:
+  <<<: *problem_base
+  instance: {C: 18432, M: 7168, P: 3000}

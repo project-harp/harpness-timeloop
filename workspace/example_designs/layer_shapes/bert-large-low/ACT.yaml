@@ -1,0 +1,8 @@
+{{include_text('../problem_base.yaml')}}
+# BERT-large GELU, element-wise as a reduction-free matrix op:
+# C = 1, M = FFN width (4096), P = tokens (256); ops = P x M.
+# Input reads are undercounted, so memory energy is a lower bound.
+# GELU costed as MACs.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 4096, P: 256}

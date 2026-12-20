@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode (absorbed), AttnV over the cached latent: all 128 heads
+# (P) share one 512-wide value per cached token, over 3584 tokens.
+problem:
+  <<<: *problem_base
+  instance: {C: 3584, M: 512, P: 128}

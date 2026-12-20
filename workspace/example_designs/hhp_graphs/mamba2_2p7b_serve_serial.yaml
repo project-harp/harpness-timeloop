@@ -1,0 +1,36 @@
+# Mamba-2 2.7B serving, homogeneous baseline: the same work as
+# mamba2_2p7b_serve_concurrent.yaml (prefill of one request, 500 decode
+# steps of another), run monolithically as one graph, prefill then decode.
+# Use with a monolithic design (unit_map: {low: high}).
+#
+# The templates are identical to mamba2_2p7b_serve_concurrent.yaml; only
+# `graphs` differs. Keep the two files in sync. See that file for shapes.
+
+layers:
+  prefill:
+    ops:
+      - {name: IN,   deps: [],          unit: high, stats: MB2_IN_p}
+      - {name: CONV, deps: [IN],        unit: high, stats: MB2_CONV_p}
+      - {name: CB,   deps: [CONV],      unit: high, stats: MB2_CB_p}
+      - {name: MASK, deps: [CB],        unit: high, stats: MB2_MASK_p}
+      - {name: YD,   deps: [MASK],      unit: high, stats: MB2_YD_p}
+      - {name: ST,   deps: [CONV],      unit: high, stats: MB2_ST_p}
+      - {name: SCAN, deps: [ST],        unit: high, stats: MB2_SCAN_p}
+      - {name: YO,   deps: [SCAN],      unit: high, stats: MB2_YO_p}
+      - {name: GATE, deps: [YD, YO],    unit: high, stats: MB2_GATE_p}
+      - {name: OUT,  deps: [GATE],      unit: high, stats: MB2_OUT_p}
+
+  decode:
+    ops:
+      - {name: IN,   deps: [],          unit: low, stats: MB2_IN_d}
+      - {name: CONV, deps: [IN],        unit: low, stats: MB2_CONV_d}
+      - {name: SU,   deps: [CONV],      unit: low, stats: MB2_SU_d}
+      - {name: SY,   deps: [SU],        unit: low, stats: MB2_SY_d}
+      - {name: GATE, deps: [SY],        unit: low, stats: MB2_GATE_d}
+      - {name: OUT,  deps: [GATE],      unit: low, stats: MB2_OUT_d}
+
+graphs:
+  - name: serve
+    segments:
+      - {pattern: [prefill], repeat: 64, tag: prefill}           # prefill, 64 layers
+      - {pattern: [decode],  repeat: 64000, tag: decode, step: 64}  # 1000 tokens x 64 layers

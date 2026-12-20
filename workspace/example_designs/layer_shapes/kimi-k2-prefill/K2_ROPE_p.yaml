@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# Kimi K2 prefill, RoPE on the decoupled parts: 64 query heads x 64 plus the
+# shared 64-wide key = 4160 per token. Element-wise as a reduction-free
+# matrix op; one MAC per element.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 4160, P: 3000}

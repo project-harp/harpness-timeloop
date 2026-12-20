@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# Mistral-7B prefill, QK^T with a 4096-token sliding window: each query is
+# charged 4096 keys (early queries see fewer; this overcounts them).
+# G = 8 KV groups, 4 query heads folded into P (4 x 7680).
+problem:
+  <<<: *problem_base
+  instance: {C: 128, M: 4096, P: 30720, G: 8}

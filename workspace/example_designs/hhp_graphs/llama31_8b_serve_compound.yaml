@@ -1,0 +1,47 @@
+# Llama-3.1-8B serving on the compound design (cross-node prefill units + cross-depth
+# decode unit): llama31_8b_serve_concurrent.yaml with the prefill attention chain
+# (QK, smax, AttnV) on the `attn` unit (compound_attn_high) instead of `high`
+# (compound_gemm_high). Decode is unchanged, on `low`. Use with the `compound` design
+# in designs_genai.yaml.
+
+layers:
+  prefill:
+    ops:
+      - {name: Q,     deps: [],            unit: high, stats: L8_Q_p}
+      - {name: K,     deps: [],            unit: high, stats: L8_K_p}
+      - {name: V,     deps: [],            unit: high, stats: L8_K_p}
+      - {name: rope,  deps: [Q, K],        unit: high, stats: L8_ROPE_p}
+      - {name: QK,    deps: [rope],        unit: attn, stats: L8_L_p}
+      - {name: smax,  deps: [QK],          unit: attn, stats: L8_SM_p}
+      - {name: AttnV, deps: [smax, V],     unit: attn, stats: L8_A_p}
+      - {name: Zo,    deps: [AttnV],       unit: high, stats: L8_Q_p}
+      - {name: FC1a,  deps: [Zo],          unit: high, stats: L8_F1_p}   # gate
+      - {name: FC1b,  deps: [Zo],          unit: high, stats: L8_F1_p}   # up
+      - {name: act,   deps: [FC1a, FC1b],  unit: high, stats: L8_ACT_p}
+      - {name: FC2,   deps: [act],         unit: high, stats: L8_F2_p}
+
+  decode:
+    ops:
+      - {name: Q,     deps: [],            unit: low, stats: L8_Q_d}
+      - {name: K,     deps: [],            unit: low, stats: L8_K_d}
+      - {name: V,     deps: [],            unit: low, stats: L8_K_d}
+      - {name: rope,  deps: [Q, K],        unit: low, stats: L8_ROPE_d}
+      - {name: QK,    deps: [rope],        unit: low, stats: L8_L_d}
+      - {name: smax,  deps: [QK],          unit: low, stats: L8_SM_d}
+      - {name: AttnV, deps: [smax, V],     unit: low, stats: L8_A_d}
+      - {name: Zo,    deps: [AttnV],       unit: low, stats: L8_Q_d}
+      - {name: FC1a,  deps: [Zo],          unit: low, stats: L8_F1_d}
+      - {name: FC1b,  deps: [Zo],          unit: low, stats: L8_F1_d}
+      - {name: act,   deps: [FC1a, FC1b],  unit: low, stats: L8_ACT_d}
+      - {name: FC2,   deps: [act],         unit: low, stats: L8_F2_d}
+
+graphs:
+  - name: prefill                 # new request, on high + attn
+    pattern: [prefill]
+    repeat: 32                    # 32 layers
+    tag: prefill                  # TTFT = end of this
+  - name: decode                  # in-flight request, on low, concurrently
+    pattern: [decode]
+    repeat: 32000                 # 32 layers x 1000 generated tokens
+    tag: decode
+    step: 32                      # one token per 32 layers

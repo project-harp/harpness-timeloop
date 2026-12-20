@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Gemma-2-9B decode, AttnV in a global layer: full 8180-token cache.
+# G = 8 KV groups, 2 query heads folded into P.
+problem:
+  <<<: *problem_base
+  instance: {C: 8180, M: 256, P: 2, G: 8}

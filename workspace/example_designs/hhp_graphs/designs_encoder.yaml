@@ -1,0 +1,21 @@
+# BERT (encoder) designs. Run with, e.g.:
+#   python3 hhp_wrapper.py hhp_graphs/designs_encoder.yaml --all \
+#       --graph hhp_graphs/bert_encoder.yaml --baseline homogeneous \
+#       --workload bert_large --out results
+root: ../hhp_units_encoder
+outputs: outputs
+designs:
+  homogeneous:
+    units: {high: leaf_homogeneous}
+    unit_map: {low: high}
+    monolithic: true
+  homogeneous_mmc:
+    units: {high: leaf_homogeneous_mmc}
+    unit_map: {low: high}
+    monolithic: true
+  cross-node:
+    units: {high: leaf_cross-node_high, low: leaf_cross-node_low}
+  intra-node:
+    units: {high: leaf_intra-node_high, low: leaf_intra-node_low}
+  cross-depth:
+    units: {high: hierarchical_cross-depth_high, low: hierarchical_cross-depth_low}

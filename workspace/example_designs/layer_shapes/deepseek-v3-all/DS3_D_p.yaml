@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 prefill, output (dense) projection: 128 heads x 128 -> 7168
+problem:
+  <<<: *problem_base
+  instance: {C: 16384, M: 7168, P: 3000}

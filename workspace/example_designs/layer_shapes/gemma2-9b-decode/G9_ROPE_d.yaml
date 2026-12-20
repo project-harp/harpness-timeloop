@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Gemma-2-9B decode, RoPE on Q and K, element-wise as a reduction-free
+# matrix op: C = 1, M = (16 + 8 heads) x 256, P = 1 token.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 6144, P: 1}

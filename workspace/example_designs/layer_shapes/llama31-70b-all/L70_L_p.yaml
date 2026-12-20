@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-70B prefill, QK^T: G = 8 KV groups; the 8 query heads of a group
+# are folded into P (8 x 3000), so each group's keys are shared, not copied.
+problem:
+  <<<: *problem_base
+  instance: {C: 128, M: 3000, P: 24000, G: 8}

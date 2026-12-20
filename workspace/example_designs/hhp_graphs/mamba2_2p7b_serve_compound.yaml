@@ -1,0 +1,39 @@
+# Mamba-2 2.7B serving on the compound design: mamba2_2p7b_serve_concurrent.yaml with
+# the prefill SSD core (CB, MASK, YD, ST, SCAN, YO: Mamba's token-mixing ops, its
+# counterpart of attention) on the `attn` unit (compound_attn_high). Projections (IN,
+# OUT) and element-wise ops (CONV, GATE) stay on `high` (compound_gemm_high). Decode is
+# unchanged, on `low`. Use with the `compound` design in designs_genai.yaml.
+
+layers:
+  prefill:
+    ops:
+      - {name: IN,   deps: [],          unit: high, stats: MB2_IN_p}
+      - {name: CONV, deps: [IN],        unit: high, stats: MB2_CONV_p}
+      - {name: CB,   deps: [CONV],      unit: attn, stats: MB2_CB_p}
+      - {name: MASK, deps: [CB],        unit: attn, stats: MB2_MASK_p}
+      - {name: YD,   deps: [MASK],      unit: attn, stats: MB2_YD_p}
+      - {name: ST,   deps: [CONV],      unit: attn, stats: MB2_ST_p}
+      - {name: SCAN, deps: [ST],        unit: attn, stats: MB2_SCAN_p}
+      - {name: YO,   deps: [SCAN],      unit: attn, stats: MB2_YO_p}
+      - {name: GATE, deps: [YD, YO],    unit: high, stats: MB2_GATE_p}
+      - {name: OUT,  deps: [GATE],      unit: high, stats: MB2_OUT_p}
+
+  decode:
+    ops:
+      - {name: IN,   deps: [],          unit: low, stats: MB2_IN_d}
+      - {name: CONV, deps: [IN],        unit: low, stats: MB2_CONV_d}
+      - {name: SU,   deps: [CONV],      unit: low, stats: MB2_SU_d}
+      - {name: SY,   deps: [SU],        unit: low, stats: MB2_SY_d}
+      - {name: GATE, deps: [SY],        unit: low, stats: MB2_GATE_d}
+      - {name: OUT,  deps: [GATE],      unit: low, stats: MB2_OUT_d}
+
+graphs:
+  - name: prefill                 # new request, on high + attn
+    pattern: [prefill]
+    repeat: 64                    # 64 layers
+    tag: prefill                  # TTFT = end of this
+  - name: decode                  # in-flight request, on low, concurrently
+    pattern: [decode]
+    repeat: 64000                 # 64 layers x 1000 generated tokens
+    tag: decode
+    step: 64                      # one token per 64 layers

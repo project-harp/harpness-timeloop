@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B prefill, y * SiLU(z), element-wise over 3000 x 5120, as a
+# reduction-free matrix op. Input reads undercounted; SiLU costed as MACs.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 5120, P: 3000}

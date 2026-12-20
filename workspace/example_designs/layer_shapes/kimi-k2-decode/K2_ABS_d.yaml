@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Kimi K2 decode (absorbed), fold the K up-projection into the query: per
+# head, 128-wide query content x (128 -> 512). G = 64 heads.
+problem:
+  <<<: *problem_base
+  instance: {C: 128, M: 512, P: 1, G: 64}

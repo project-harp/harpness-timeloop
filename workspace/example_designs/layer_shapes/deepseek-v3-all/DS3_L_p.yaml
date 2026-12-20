@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 prefill (non-absorbed), QK^T: 128 heads, head dim 192
+# (128 content + 64 RoPE; the RoPE key is shared but broadcast per head).
+problem:
+  <<<: *problem_base
+  instance: {C: 192, M: 3000, P: 3000, G: 128}

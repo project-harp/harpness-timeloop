@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-70B decode, AttnV over a 3584-token KV cache: G = 8 KV groups,
+# 8 query heads folded into P.
+problem:
+  <<<: *problem_base
+  instance: {C: 3584, M: 128, P: 8, G: 8}

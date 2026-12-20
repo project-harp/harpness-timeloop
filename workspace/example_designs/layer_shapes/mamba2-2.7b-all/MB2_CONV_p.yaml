@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B prefill, causal depthwise conv (kernel 4) over x, B and C:
+# 5120 + 128 + 128 = 5376 channels (G), 3000 tokens (P), kernel width R = 4.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 1, P: 3000, R: 4, G: 5376}

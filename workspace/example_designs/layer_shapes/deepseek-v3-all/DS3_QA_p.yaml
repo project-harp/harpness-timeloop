@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 prefill, Q down-projection (MLA query compression):
+# 3000 tokens x 7168 -> 1536-wide query latent
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 1536, P: 3000}

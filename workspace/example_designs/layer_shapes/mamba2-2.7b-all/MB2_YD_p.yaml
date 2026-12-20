@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B prefill, SSD intra-chunk output: masked scores (256 x 256)
+# times x (256 x 64 head dim), per chunk and head: G = 12 chunks x 80 heads.
+problem:
+  <<<: *problem_base
+  instance: {C: 256, M: 64, P: 256, G: 960}

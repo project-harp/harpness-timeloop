@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-70B decode, FFN gate or up projection (SwiGLU): 8192 -> 28672
+problem:
+  <<<: *problem_base
+  instance: {C: 8192, M: 28672, P: 1}

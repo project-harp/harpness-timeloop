@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B prefill, SSD state-to-output: C (256 x 128) times the carried
+# state (128 x 64), per chunk and head. G = 12 x 80.
+problem:
+  <<<: *problem_base
+  instance: {C: 128, M: 64, P: 256, G: 960}

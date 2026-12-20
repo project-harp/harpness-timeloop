@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode, one routed expert's SiLU(gate) * up, element-wise as a
+# reduction-free matrix op: C = 1, M = 2048, P = tokens per expert (1).
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 2048, P: 1}

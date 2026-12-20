@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# TEST ONLY (28 Nov): tiny decode-like shape (P=1) to check the PIM array
+# (C=128 on X, M=256 on Y) maps. Not a workload.
+problem:
+  <<<: *problem_base
+  instance: {C: 256, M: 512, P: 1}

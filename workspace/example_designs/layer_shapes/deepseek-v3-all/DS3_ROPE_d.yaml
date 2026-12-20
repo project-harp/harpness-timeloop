@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode, RoPE on the decoupled parts: 128 x 64 query + 64 key
+# = 8256. Element-wise as a reduction-free matrix op.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 8256, P: 1}

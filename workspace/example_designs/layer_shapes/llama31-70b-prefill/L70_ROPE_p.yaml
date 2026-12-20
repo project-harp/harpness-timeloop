@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-70B prefill, RoPE on Q and K, element-wise as a reduction-free
+# matrix op: C = 1, M = (64 query + 8 KV heads) x 128, P = 3000 tokens.
+# Input reads undercounted; the rotation is costed as one MAC per element.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 9216, P: 3000}

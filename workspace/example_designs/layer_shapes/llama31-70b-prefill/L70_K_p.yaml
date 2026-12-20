@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Llama-3.1-70B prefill, K projection (grouped-query): 8192 -> 8 KV heads x 128
+problem:
+  <<<: *problem_base
+  instance: {C: 8192, M: 1024, P: 3000}

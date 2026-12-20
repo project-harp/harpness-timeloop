@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# Gemma-2-9B prefill, QK^T in a local layer (4096-token sliding window):
+# each query charged 4096 keys. G = 8 KV groups, 2 query heads folded into
+# P (2 x 7680).
+problem:
+  <<<: *problem_base
+  instance: {C: 256, M: 4096, P: 15360, G: 8}

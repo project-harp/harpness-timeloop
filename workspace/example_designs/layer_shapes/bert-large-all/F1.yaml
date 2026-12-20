@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# BERT-large FFN up projection: 256 tokens x 1024 -> 4096
+problem:
+  <<<: *problem_base
+  instance: {C: 1024, M: 4096, P: 256}

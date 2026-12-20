@@ -1,0 +1,44 @@
+# Mistral-7B (v0.1) serving, homogeneous baseline: the same work as
+# mistral_7b_serve_concurrent.yaml (prefill of one request, 500 decode steps
+# of another), run monolithically as one graph, prefill then decode.
+# Use with a monolithic design (unit_map: {low: high}).
+#
+# The templates are identical to mistral_7b_serve_concurrent.yaml; only
+# `graphs` differs. Keep the two files in sync. See that file for shapes.
+
+layers:
+  prefill:
+    ops:
+      - {name: Q,     deps: [],            unit: high, stats: M7_Q_p}
+      - {name: K,     deps: [],            unit: high, stats: M7_K_p}
+      - {name: V,     deps: [],            unit: high, stats: M7_K_p}
+      - {name: rope,  deps: [Q, K],        unit: high, stats: M7_ROPE_p}
+      - {name: QK,    deps: [rope],        unit: high, stats: M7_L_p}
+      - {name: smax,  deps: [QK],          unit: high, stats: M7_SM_p}
+      - {name: AttnV, deps: [smax, V],     unit: high, stats: M7_A_p}
+      - {name: Zo,    deps: [AttnV],       unit: high, stats: M7_Q_p}
+      - {name: FC1a,  deps: [Zo],          unit: high, stats: M7_F1_p}
+      - {name: FC1b,  deps: [Zo],          unit: high, stats: M7_F1_p}
+      - {name: act,   deps: [FC1a, FC1b],  unit: high, stats: M7_ACT_p}
+      - {name: FC2,   deps: [act],         unit: high, stats: M7_F2_p}
+
+  decode:
+    ops:
+      - {name: Q,     deps: [],            unit: low, stats: M7_Q_d}
+      - {name: K,     deps: [],            unit: low, stats: M7_K_d}
+      - {name: V,     deps: [],            unit: low, stats: M7_K_d}
+      - {name: rope,  deps: [Q, K],        unit: low, stats: M7_ROPE_d}
+      - {name: QK,    deps: [rope],        unit: low, stats: M7_L_d}
+      - {name: smax,  deps: [QK],          unit: low, stats: M7_SM_d}
+      - {name: AttnV, deps: [smax, V],     unit: low, stats: M7_A_d}
+      - {name: Zo,    deps: [AttnV],       unit: low, stats: M7_Q_d}
+      - {name: FC1a,  deps: [Zo],          unit: low, stats: M7_F1_d}
+      - {name: FC1b,  deps: [Zo],          unit: low, stats: M7_F1_d}
+      - {name: act,   deps: [FC1a, FC1b],  unit: low, stats: M7_ACT_d}
+      - {name: FC2,   deps: [act],         unit: low, stats: M7_F2_d}
+
+graphs:
+  - name: serve
+    segments:
+      - {pattern: [prefill], repeat: 32, tag: prefill}           # prefill, 32 layers
+      - {pattern: [decode],  repeat: 32000, tag: decode, step: 32}  # 1000 tokens x 32 layers

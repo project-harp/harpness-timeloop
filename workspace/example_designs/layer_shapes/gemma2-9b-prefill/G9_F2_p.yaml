@@ -1,0 +1,5 @@
+{{include_text('../problem_base.yaml')}}
+# Gemma-2-9B prefill, FFN down projection: 14336 -> 3584
+problem:
+  <<<: *problem_base
+  instance: {C: 14336, M: 3584, P: 7680}

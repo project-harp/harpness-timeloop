@@ -1,0 +1,7 @@
+{{include_text('../problem_base.yaml')}}
+# Mistral-7B prefill, RoPE on Q and K, element-wise as a reduction-free
+# matrix op: C = 1, M = (32 query + 8 KV heads) x 128, P = 7680 tokens.
+# Input reads undercounted; the rotation is costed as one MAC per element.
+problem:
+  <<<: *problem_base
+  instance: {C: 1, M: 5120, P: 7680}

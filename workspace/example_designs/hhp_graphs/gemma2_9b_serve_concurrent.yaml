@@ -1,0 +1,90 @@
+# Gemma-2-9B serving, heterogeneous designs (inter-cascade partitioning):
+# prefill of a new request on the high unit and decode of an in-flight
+# request on the low unit, as two concurrent graphs on disjoint units.
+#
+# The templates are identical to gemma2_9b_serve_serial.yaml; only `graphs`
+# differs. Keep the two files in sync. Use with designs_genai.yaml.
+#
+# stats names are the layer-shape file names in layer_shapes/gemma2-9b-prefill
+# (G9_*_p, high units), gemma2-9b-decode (G9_*_d, low units) and
+# gemma2-9b-all (both, homogeneous unit). Local and global layers alternate;
+# they differ only in attention: loc = 4096-token sliding window, glb = full
+# context. Op letters: Q, K, V projections; L = QK^T; SM = softmax;
+# A = AttnV; D = output projection; F1, ACT, F2 = gated FFN (GeGLU).
+#
+# Shapes: d = 3584, 16 query heads, 8 KV heads, head dim 256, FFN 14336,
+# 42 layers. Prompt 7680 tokens; decode context 8180, batch 1. Specs from
+# memory; check the model card. Layer norm, residual adds, logit
+# soft-capping beyond the softmax op, and KV-cache writes are ignored.
+
+layers:
+  local_pre:
+    ops:
+      - {name: Q,     deps: [],            unit: high, stats: G9_Q_p}
+      - {name: K,     deps: [],            unit: high, stats: G9_K_p}
+      - {name: V,     deps: [],            unit: high, stats: G9_K_p}
+      - {name: rope,  deps: [Q, K],        unit: high, stats: G9_ROPE_p}
+      - {name: QK,    deps: [rope],        unit: high, stats: G9_Lloc_p}
+      - {name: smax,  deps: [QK],          unit: high, stats: G9_SMloc_p}
+      - {name: AttnV, deps: [smax, V],     unit: high, stats: G9_Aloc_p}
+      - {name: Zo,    deps: [AttnV],       unit: high, stats: G9_D_p}
+      - {name: FC1a,  deps: [Zo],          unit: high, stats: G9_F1_p}   # gate
+      - {name: FC1b,  deps: [Zo],          unit: high, stats: G9_F1_p}   # up
+      - {name: act,   deps: [FC1a, FC1b],  unit: high, stats: G9_ACT_p}
+      - {name: FC2,   deps: [act],         unit: high, stats: G9_F2_p}
+
+  global_pre:
+    ops:
+      - {name: Q,     deps: [],            unit: high, stats: G9_Q_p}
+      - {name: K,     deps: [],            unit: high, stats: G9_K_p}
+      - {name: V,     deps: [],            unit: high, stats: G9_K_p}
+      - {name: rope,  deps: [Q, K],        unit: high, stats: G9_ROPE_p}
+      - {name: QK,    deps: [rope],        unit: high, stats: G9_Lglb_p}
+      - {name: smax,  deps: [QK],          unit: high, stats: G9_SMglb_p}
+      - {name: AttnV, deps: [smax, V],     unit: high, stats: G9_Aglb_p}
+      - {name: Zo,    deps: [AttnV],       unit: high, stats: G9_D_p}
+      - {name: FC1a,  deps: [Zo],          unit: high, stats: G9_F1_p}
+      - {name: FC1b,  deps: [Zo],          unit: high, stats: G9_F1_p}
+      - {name: act,   deps: [FC1a, FC1b],  unit: high, stats: G9_ACT_p}
+      - {name: FC2,   deps: [act],         unit: high, stats: G9_F2_p}
+
+  local_dec:
+    ops:
+      - {name: Q,     deps: [],            unit: low, stats: G9_Q_d}
+      - {name: K,     deps: [],            unit: low, stats: G9_K_d}
+      - {name: V,     deps: [],            unit: low, stats: G9_K_d}
+      - {name: rope,  deps: [Q, K],        unit: low, stats: G9_ROPE_d}
+      - {name: QK,    deps: [rope],        unit: low, stats: G9_Lloc_d}
+      - {name: smax,  deps: [QK],          unit: low, stats: G9_SMloc_d}
+      - {name: AttnV, deps: [smax, V],     unit: low, stats: G9_Aloc_d}
+      - {name: Zo,    deps: [AttnV],       unit: low, stats: G9_D_d}
+      - {name: FC1a,  deps: [Zo],          unit: low, stats: G9_F1_d}
+      - {name: FC1b,  deps: [Zo],          unit: low, stats: G9_F1_d}
+      - {name: act,   deps: [FC1a, FC1b],  unit: low, stats: G9_ACT_d}
+      - {name: FC2,   deps: [act],         unit: low, stats: G9_F2_d}
+
+  global_dec:
+    ops:
+      - {name: Q,     deps: [],            unit: low, stats: G9_Q_d}
+      - {name: K,     deps: [],            unit: low, stats: G9_K_d}
+      - {name: V,     deps: [],            unit: low, stats: G9_K_d}
+      - {name: rope,  deps: [Q, K],        unit: low, stats: G9_ROPE_d}
+      - {name: QK,    deps: [rope],        unit: low, stats: G9_Lglb_d}
+      - {name: smax,  deps: [QK],          unit: low, stats: G9_SMglb_d}
+      - {name: AttnV, deps: [smax, V],     unit: low, stats: G9_Aglb_d}
+      - {name: Zo,    deps: [AttnV],       unit: low, stats: G9_D_d}
+      - {name: FC1a,  deps: [Zo],          unit: low, stats: G9_F1_d}
+      - {name: FC1b,  deps: [Zo],          unit: low, stats: G9_F1_d}
+      - {name: act,   deps: [FC1a, FC1b],  unit: low, stats: G9_ACT_d}
+      - {name: FC2,   deps: [act],         unit: low, stats: G9_F2_d}
+
+graphs:
+  - name: prefill                 # new request, on high
+    pattern: [local_pre, global_pre]
+    repeat: 21                    # 42 layers
+    tag: prefill                  # TTFT = end of this
+  - name: decode                  # in-flight request, on low, concurrently
+    pattern: [local_dec, global_dec]
+    repeat: 21000                 # 21 blocks (42 layers) x 1000 tokens
+    tag: decode
+    step: 21                      # one token per 21 blocks

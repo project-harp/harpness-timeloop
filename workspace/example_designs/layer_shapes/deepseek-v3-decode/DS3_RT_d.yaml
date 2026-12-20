@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# DeepSeek-V3 decode, MoE router: 1 token x 7168 -> 256 expert scores.
+# Top-8 selection is not modelled.
+problem:
+  <<<: *problem_base
+  instance: {C: 7168, M: 256, P: 1}

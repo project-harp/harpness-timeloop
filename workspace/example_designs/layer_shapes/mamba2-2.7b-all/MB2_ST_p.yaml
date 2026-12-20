@@ -1,0 +1,6 @@
+{{include_text('../problem_base.yaml')}}
+# Mamba-2 2.7B prefill, SSD chunk states: B^T (128 x 256) times decayed x
+# (256 x 64) gives a 128 x 64 state per chunk and head. G = 12 x 80.
+problem:
+  <<<: *problem_base
+  instance: {C: 256, M: 64, P: 128, G: 960}
