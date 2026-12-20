@@ -7,6 +7,10 @@ operations of a whole model (dependencies, overlap of concurrent graphs such as 
 decode, attention fusion) and reports latency, energy by unit and memory level, and serving
 metrics (TTFT, inter-token latency).
 
+This repository is a fork of
+[timeloop-accelergy-exercises](https://github.com/Accelergy-Project/timeloop-accelergy-exercises);
+Harpness uses Timeloop v0.4 and Accelergy as released, unmodified.
+
 ## Quick start
 
 Everything runs inside the Timeloop/Accelergy Docker image. `docker-compose.yaml` pins the

@@ -20,11 +20,11 @@ bash example_hhp_script.sh                 # BERT-large, homogeneous vs cross-no
 
 Full documentation: [workspace/example_designs/README_HARPNESS.md](workspace/example_designs/README_HARPNESS.md).
 
-**Built on.** This repository is a fork of the
-[Timeloop/Accelergy tutorial exercises](https://github.com/Accelergy-Project/timeloop-accelergy-exercises)
-(MIT License, see `LICENSE`). Harpness lives in `workspace/example_designs`; it uses the
-Timeloop and Accelergy tools as released, inside the pinned Docker image in `docker-compose.yaml`.
-If you use Harpness, please cite our paper (BibTeX below) and the Timeloop and Accelergy papers
+**Built on.** This repository is a fork of
+[timeloop-accelergy-exercises](https://github.com/Accelergy-Project/timeloop-accelergy-exercises)
+(MIT License, see `LICENSE`), using Timeloop v0.4 and Accelergy. Harpness lives in
+`workspace/example_designs`; it uses the Timeloop and Accelergy tools as released, unmodified,
+inside the pinned Docker image in `docker-compose.yaml`.If you use Harpness, please cite our paper (BibTeX below) and the Timeloop and Accelergy papers
 listed in the Citation section further down.
 
 ```BibTeX
