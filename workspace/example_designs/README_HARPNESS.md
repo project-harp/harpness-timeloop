@@ -7,9 +7,6 @@ operations of a whole model (dependencies, overlap of concurrent graphs such as 
 decode, attention fusion) and reports latency, energy by unit and memory level, and serving
 metrics (TTFT, inter-token latency).
 
-Paper: *Characterizing the Design Space of Heterogeneous and Hierarchical Processors for LLMs*,
-Raveesh Garg, Michael Pellauer, Tushar Krishna (arXiv link: TBD).
-
 ## Quick start
 
 Everything runs inside the Timeloop/Accelergy Docker image. `docker-compose.yaml` pins the
@@ -87,4 +84,4 @@ pointing to the copies. Homogeneous baselines use one unit for everything
 
 ## Citation and questions
 
-Please cite the paper above if you use Harpness. For questions or problems, open a GitHub issue.
+A BibTeX entry for Harpness will be added here. For questions or problems, open a GitHub issue.

@@ -1,12 +1,40 @@
-Fibertree/Timeloop/Accelergy Tutorial Exercises
-======================================
+Harpness
+========
 
-> **Harpness:** this fork adds Harpness, a wrapper that composes unmodified Timeloop runs to model heterogeneous and hierarchical accelerators for LLMs. See [workspace/example_designs/README_HARPNESS.md](workspace/example_designs/README_HARPNESS.md). The original Timeloop exercises are unchanged.
+Harpness models heterogeneous and hierarchical processors (HHPs) for LLM inference. It maps
+each operation of a model with **unmodified** Timeloop and Accelergy on the sub-accelerator
+that runs it, then schedules the whole model (dependencies, concurrent prefill and decode,
+attention fusion) and reports latency, energy, TTFT and inter-token latency.
+
+**Quick start**
+
+```
+docker compose up -d                       # Apple silicon / arm64 (x86: see docker-compose.yaml)
+docker compose exec tutorial bash
+cd /home/workspace/example_designs
+bash example_hhp_script.sh                 # BERT-large, homogeneous vs cross-node
+```
+
+Full documentation: [workspace/example_designs/README_HARPNESS.md](workspace/example_designs/README_HARPNESS.md).
+
+**Built on.** This repository is a fork of the
+[Timeloop/Accelergy tutorial exercises](https://github.com/Accelergy-Project/timeloop-accelergy-exercises)
+(MIT License, see `LICENSE`). Harpness lives in `workspace/example_designs`; it uses the
+Timeloop and Accelergy tools as released, inside the pinned Docker image in `docker-compose.yaml`.
+If you use Harpness, please cite the Timeloop and Accelergy papers listed below; a BibTeX entry
+for Harpness will be added here.
+
+---
+
+Original README: Fibertree/Timeloop/Accelergy Tutorial Exercises
+======================================
 
 This repository contains a set of exercises and baseline designs to explore Fibertrees, Timeloop, and Accelergy.
 Please find the respective directories and more detailed descriptions under `workspace` folder.
 
 ## Using Docker
+
+*(For Harpness, use the Quick start above; `docker-compose.yaml` in this fork is already set up.)*
 
 We provide a docker with built-in tools for you to get started
 
