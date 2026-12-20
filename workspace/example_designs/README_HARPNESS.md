@@ -26,8 +26,8 @@ sh run_docker.sh                           # arm64 (Apple silicon): start the co
 `run_docker.sh` runs `docker compose up -d` and then `docker compose exec tutorial bash`;
 the two commands can also be run by hand.
 
-Harpness was tested on the arm64 image. The x86 image is the upstream build pinned on the same
-date; it has not been tested with Harpness.
+**Harpness has been tested only on arm64 (Apple silicon).** The x86 image is the upstream
+build pinned on the same date; it has not been tested with Harpness.
 
 Then, inside the container:
 

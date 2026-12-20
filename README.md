@@ -6,7 +6,7 @@ each operation of a model with **unmodified** Timeloop and Accelergy on the sub-
 that runs it, then schedules the whole model (dependencies, concurrent prefill and decode,
 attention fusion) and reports latency, energy, TTFT and inter-token latency.
 
-**Quick start**
+**Quick start** (tested only on arm64 / Apple silicon; the x86 image is pinned but untested)
 
 ```
 sh run_docker.sh                           # arm64 (Apple silicon): start the container and open a shell
