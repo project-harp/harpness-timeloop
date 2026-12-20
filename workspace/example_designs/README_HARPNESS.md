@@ -18,9 +18,11 @@ exact image Harpness was tested on (by digest), so changes to the upstream `late
 not affect it. From the repository root:
 
 ```
+docker compose pull                        # first time only: download the pinned image (a few GB)
 sh run_docker.sh                           # arm64 (Apple silicon): start the container and open a shell
-# x86 (Intel, AMD):
-# HARPNESS_IMAGE=timeloopaccelergy/timeloop-accelergy-pytorch@sha256:4cf9fa1b52a90eee67c6585872fc47e90e83c2ca8e067244e4d1f4ca84e8dce8 sh run_docker.sh
+# x86 (Intel, AMD): first run
+#   export HARPNESS_IMAGE=timeloopaccelergy/timeloop-accelergy-pytorch@sha256:4cf9fa1b52a90eee67c6585872fc47e90e83c2ca8e067244e4d1f4ca84e8dce8
+# then the two commands above.
 ```
 
 `run_docker.sh` runs `docker compose up -d` and then `docker compose exec tutorial bash`;
