@@ -72,6 +72,26 @@ CSV tables to `results/<model>/` with `collect_stats.py`:
 The Timeloop stage takes the longest; if those runs are already done, skip it with
 `SKIP_TIMELOOP=1 bash run_scripts/run_model_all_stats.sh llama31-8b`.
 
+**Plots.** `hhp_plots.py` draws figures (PDF and PNG) from any folder of wrapper results
+written with `--baseline` and `--out`:
+
+```
+python3 hhp_plots.py --results results/llama31-8b --out results/llama31-8b/figures
+```
+
+| Figure | Shows |
+|---|---|
+| `main_figure` | Latency, energy by memory level and unit, and EDP per design, relative to homogeneous |
+| `speedup_heatmap`, `energy_heatmap` | Workloads x designs, speedup and energy relative to homogeneous |
+| `ttft_heatmap`, `itl_max_heatmap` | Time to first token and worst inter-token stall relative to homogeneous |
+| `speedup_bars` | Speedup per design, one group per workload |
+| `energy_breakdown` | Energy by memory level and unit, one panel per workload |
+| `summary.csv` | The numbers behind the figures |
+
+Put results of several models in one folder (same `--out`) to get one group or heatmap row
+per model. Figures for chunked prefill (`<model>_8k`, `<model>_8k_chunked`) and bandwidth
+splits (`_split*`) are drawn when those results are present; others are skipped.
+
 ## Examples
 
 Each design's units are listed in `hhp_graphs/designs_genai.yaml`. High-reuse units run the
@@ -171,6 +191,7 @@ python3 run_hhp_designs_genai.py --architecture=leaf_cross-node_low --problem=ll
 | `hhp_wrapper.py` | The composition step (never runs Timeloop itself). |
 | `run_hhp_designs_*.py`, `run_scripts/` | Run the Timeloop mapper for a set of shapes on a set of units; `run_scripts/run_model_all_stats.sh` runs everything for one model. |
 | `collect_stats.py` | Flattens the wrapper's JSON results in a folder into CSV tables. |
+| `hhp_plots.py` | Figures from a folder of wrapper results. |
 
 See `hhp_graphs/README.md` for the graph format (ops, `deps`, `count`, `segments`, `tag`, `step`).
 
