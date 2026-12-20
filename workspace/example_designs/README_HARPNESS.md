@@ -84,4 +84,16 @@ pointing to the copies. Homogeneous baselines use one unit for everything
 
 ## Citation and questions
 
-A BibTeX entry for Harpness will be added here. For questions or problems, open a GitHub issue.
+If you use Harpness, please cite our paper and the Timeloop and Accelergy papers listed in the
+top-level `README.md`:
+
+```BibTeX
+@misc{harpness,
+  author       = {Garg, Raveesh and Pellauer, Michael and Krishna, Tushar},
+  title        = {Characterizing the Design Space of Heterogeneous and Hierarchical Processors for {LLMs}},
+  year         = {2026},
+  howpublished = {arXiv preprint},
+}
+```
+
+For questions or problems, open a GitHub issue.

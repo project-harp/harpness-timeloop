@@ -21,8 +21,17 @@ Full documentation: [workspace/example_designs/README_HARPNESS.md](workspace/exa
 [Timeloop/Accelergy tutorial exercises](https://github.com/Accelergy-Project/timeloop-accelergy-exercises)
 (MIT License, see `LICENSE`). Harpness lives in `workspace/example_designs`; it uses the
 Timeloop and Accelergy tools as released, inside the pinned Docker image in `docker-compose.yaml`.
-If you use Harpness, please cite the Timeloop and Accelergy papers listed below; a BibTeX entry
-for Harpness will be added here.
+If you use Harpness, please cite our paper (BibTeX below) and the Timeloop and Accelergy papers
+listed in the Citation section further down.
+
+```BibTeX
+@misc{harpness,
+  author       = {Garg, Raveesh and Pellauer, Michael and Krishna, Tushar},
+  title        = {Characterizing the Design Space of Heterogeneous and Hierarchical Processors for {LLMs}},
+  year         = {2026},
+  howpublished = {arXiv preprint},
+}
+```
 
 ---
 
